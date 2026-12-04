@@ -127,6 +127,7 @@
             "test": "Test",
             "off": "Aus",
             "toggleLabel": "Status von {name}",
+            "configureLabel": "Konfigurieren: {name}",
             "testUnavailable": "Der Testmodus folgt der Einstellung von {parent}.",
             "availability": {
                 "title": "Nicht im Checkout sichtbar",
@@ -143,7 +144,10 @@
         },
         "paymentSettings": {
             "statusLabel": "{method} aktivieren",
-            "statusHelp": "Live nimmt echte Zahlungen an. Test nutzt die Buckaroo-Testumgebung, es wird kein echtes Geld abgebucht. Aus blendet diese Zahlungsart im Checkout aus."
+            "statusHelp": "Live nimmt echte Zahlungen an. Test nutzt die Buckaroo-Testumgebung, es wird kein echtes Geld abgebucht. Aus blendet diese Zahlungsart im Checkout aus.",
+            "orderAmountLimitInvalid": "Der Mindest- und der Höchstbestellwert müssen leer oder ein positiver Betrag sein.",
+            "orderAmountLimitRange": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein.",
+            "orderAmountLimitRangeSalesChannel": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein. Durch diese Änderung wird der Bereich für einen Verkaufskanal ungültig, der einen dieser Beträge überschreibt."
         },
         "expressButtonPreview": {
             "unavailable": "Die Vorschau konnte nicht geladen werden."

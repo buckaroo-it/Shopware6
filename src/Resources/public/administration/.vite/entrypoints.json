@@ -3,11 +3,11 @@
   "entryPoints": {
     "buckaroo-payments": {
       "css": [
-        "/bundles/buckaroopayments/administration/assets/buckaroo-payments-EOvsKbco.css"
+        "/bundles/buckaroopayments/administration/assets/buckaroo-payments-Bjh_O9s0.css"
       ],
       "dynamic": [],
       "js": [
-        "/bundles/buckaroopayments/administration/assets/buckaroo-payments-CVzf2eVw.js"
+        "/bundles/buckaroopayments/administration/assets/buckaroo-payments-B98hk7VJ.js"
       ],
       "legacy": false,
       "preload": []

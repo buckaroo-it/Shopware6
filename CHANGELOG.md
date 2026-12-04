@@ -530,13 +530,20 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 ## Added / Improved
 
+- BTI-1987 Minimum and maximum order amount for every payment method, per sales channel. A payment method is only offered when the order amount (including VAT and shipping) is within the range, on the checkout page, when the payment method of an order is changed and in the Store API. Without values nothing changes.
 - BTI-1988 Apple Pay express button settings: choose the colour (Black, White or White outline) and text of the button, with a live preview in the plugin settings. The defaults keep the button as it was (Black, Plain).
 - BTI-1989 Google Pay express button settings: choose the colour (Black or White) and text of the button, with a live preview in the plugin settings. The button text is shown in the language of the storefront, also in the preview. The defaults keep the button as it was (Black, "Buy with"); the former "Default" colour is converted to Black, which looks the same.
 - BTI-1990 PayPal Express button settings: choose the colour, shape and text of the button, with a live preview in the plugin settings.
+- BTI-2223 The Live/Test/Off switch on the payment method cards in the plugin settings is now centered, with a "Configure" link below it instead of a settings icon next to it. In French, "Off" is now "Inactif".
 
 ## Fixed
 
 - BTI-1939 Removed the Billink setting "Create invoice after shipment", which had no effect. The invoice is still created right after a successful Billink payment.
+- BTI-2061 Fixed settings that depend on a switch, such as the PayPal Express button settings, not appearing in Shopware 6.5 when the switch is turned on, until the settings were saved.
+- BTI-2062 Fixed the PayPal Express, Apple Pay, Google Pay and iDEAL | Wero Fast Checkout buttons missing on product pages without a layout in Shopware 6.5 (since 3.5.0).
+- BTI-2123 Fixed a console error on the Buckaroo Payment tab of orders without custom fields (e.g. iDEAL orders). The tab now sets up the Klarna and pay link options for these orders too.
+- BTI-2152 Fixed the plugin settings on newer Shopware versions: dropdown labels shown twice on Shopware 6.7.4, and missing help texts, misaligned switch help icons and uneven spacing between settings on Shopware 6.7.5 and newer, and links to Buckaroo Plaza in help texts opening in the same tab. These links are now shown below the Store key, Secret key, Hosted Fields and Google Pay settings and open in a new tab.
+- BTI-2124 The request that loads the Buckaroo transactions of an order now returns a 404 JSON error (`buckaroo-payment.missing_order_id`) instead of a server error when no order id is sent, like the other Buckaroo order actions.
 
 ## Removed
 
