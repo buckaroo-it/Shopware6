@@ -109,12 +109,13 @@ class OrderService
             return null;
         }
 
+        $currency = $order->getCurrency();
         $this->logger->info('[GooglePay][doPayment] Order loaded', [
             'orderId'       => $order->getId(),
             'orderNumber'   => $order->getOrderNumber(),
             'amount'        => $order->getAmountTotal(),
-            'hasCurrency'   => $order->getCurrency() !== null,
-            'currencyCode'  => $order->getCurrency()?->getIsoCode() ?? 'NULL',
+            'hasCurrency'   => $currency !== null,
+            'currencyCode'  => $currency?->getIsoCode() ?? 'NULL',
         ]);
 
         $transactions = $order->getTransactions();
