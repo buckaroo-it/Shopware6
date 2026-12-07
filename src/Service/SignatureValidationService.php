@@ -203,6 +203,28 @@ class SignatureValidationService
             case 'brq_invoicepaylink':
             case 'brq_service_transfer_accountholdername':
             case 'brq_service_transfer_customeraccountname':
+            case 'brq_service_ideal_contactdetailsfirstname':
+            case 'brq_service_ideal_contactdetailslastname':
+            case 'brq_service_ideal_contactdetailsphonenumber':
+            case 'brq_service_ideal_contactdetailsemail':
+            case 'brq_service_ideal_shippingaddressfirstname':
+            case 'brq_service_ideal_shippingaddresslastname':
+            case 'brq_service_ideal_shippingaddresscompanyname':
+            case 'brq_service_ideal_shippingaddresspostalcode':
+            case 'brq_service_ideal_shippingaddressaddition':
+            case 'brq_service_ideal_shippingaddresshousenumber':
+            case 'brq_service_ideal_shippingaddressstreet':
+            case 'brq_service_ideal_shippingaddresscity':
+            case 'brq_service_ideal_shippingaddresscountryname':
+            case 'brq_service_ideal_invoiceaddressfirstname':
+            case 'brq_service_ideal_invoiceaddresslastname':
+            case 'brq_service_ideal_invoiceaddresscompanyname':
+            case 'brq_service_ideal_invoiceaddresspostalcode':
+            case 'brq_service_ideal_invoiceaddressaddition':
+            case 'brq_service_ideal_invoiceaddresshousenumber':
+            case 'brq_service_ideal_invoiceaddressstreet':
+            case 'brq_service_ideal_invoiceaddresscity':
+            case 'brq_service_ideal_invoiceaddresscountryname':
             case 'cust_customerbillingfirstname':
             case 'cust_customerbillinglastname':
             case 'cust_customerbillingemail':

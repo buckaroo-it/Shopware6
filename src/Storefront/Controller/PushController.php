@@ -344,7 +344,7 @@ class PushController extends StorefrontController
         $claimedPushKey = $pushKey;
 
         if ($this->isIdealFastCheckout($request)) {
-            $this->updateIdealFastCheckout($request, $salesChannelContext);
+            $this->updateIdealFastCheckout($request, $pushData, $salesChannelContext);
         }
         // Handle event
         $event = new PushProcessingEvent(
@@ -1114,11 +1114,18 @@ class PushController extends StorefrontController
     }
 
     /**
+     * The contact and address details are read as they were signed, not url-decoded again,
+     * so a + in a phone number, e-mail address or street is kept.
+     *
      * @param Request $request
+     * @param array<mixed> $pushData
      * @param SalesChannelContext $salesChannelContext
      */
-    private function updateIdealFastCheckout(Request $request, SalesChannelContext $salesChannelContext): void
-    {
+    private function updateIdealFastCheckout(
+        Request $request,
+        array $pushData,
+        SalesChannelContext $salesChannelContext
+    ): void {
         try {
             $orderTransactionId = (string)($request->request->get('ADD_orderTransactionId') ??
                 $request->request->get('brq_AdditionalParameters_orderTransactionId'));
@@ -1155,29 +1162,29 @@ class PushController extends StorefrontController
             $countryId = $salesChannelContext->getSalesChannel()->getCountryId();
 
             $customerData = [
-                'first_name'   => urldecode((string)$request->request->get('brq_SERVICE_ideal_ContactDetailsFirstName')),
-                'last_name'    => urldecode((string)$request->request->get('brq_SERVICE_ideal_ContactDetailsLastName')),
-                'email'        => urldecode((string)$request->request->get('brq_SERVICE_ideal_ContactDetailsEmail')),
+                'first_name'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsFirstName'),
+                'last_name'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsLastName'),
+                'email'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsEmail'),
                 'country_code' => $countryId
             ];
 
             $billingData = [
-                'firstName'   => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressFirstName')),
-                'lastName'    => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressLastName')),
-                'street'      => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressStreet')),
-                'zipcode'     => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressPostalCode')),
-                'city'        => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressCity')),
-                'company'     => urldecode((string)$request->request->get('brq_SERVICE_ideal_InvoiceAddressCompanyName')),
+                'firstName'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressFirstName'),
+                'lastName'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressLastName'),
+                'street'      => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressStreet'),
+                'zipcode'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressPostalCode'),
+                'city'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCity'),
+                'company'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCompanyName'),
                 'country_code'=> $countryId
             ];
 
             $shippingData = [
-                'firstName'   => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressFirstName')),
-                'lastName'    => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressLastName')),
-                'street'      => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressStreet')),
-                'zipcode'     => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressPostalCode')),
-                'city'        => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressCity')),
-                'company'     => urldecode((string)$request->request->get('brq_SERVICE_ideal_ShippingAddressCompanyName')),
+                'firstName'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressFirstName'),
+                'lastName'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressLastName'),
+                'street'      => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressStreet'),
+                'zipcode'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressPostalCode'),
+                'city'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCity'),
+                'company'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCompanyName'),
                 'country_code'=> $countryId
             ];
 

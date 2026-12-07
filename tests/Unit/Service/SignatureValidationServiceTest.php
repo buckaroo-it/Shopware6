@@ -556,6 +556,74 @@ class SignatureValidationServiceTest extends TestCase
     }
 
     /**
+     * Test: the iDEAL Fast Checkout contact and address details are signed as delivered,
+     * so a + or % in them (phone number, e-mail, street) is not url-decoded before hashing.
+     *
+     * @dataProvider idealFastCheckoutDetailFieldProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('idealFastCheckoutDetailFieldProvider')]
+    public function testValidateSignatureKeepsIdealFastCheckoutDetailsAsDelivered(string $field, string $value): void
+    {
+        // Arrange
+        $secretKey = 'test-key';
+        $fields = [
+            'brq_amount' => '100.00',
+            'brq_SERVICE_ideal_TransactionFlow' => 'Fast_Checkout',
+            $field => $value,
+        ];
+        uksort($fields, static fn (string $a, string $b): int => strcmp(strtolower($a), strtolower($b)));
+
+        $signatureString = '';
+        foreach ($fields as $key => $fieldValue) {
+            $signatureString .= $key . '=' . $fieldValue;
+        }
+
+        $request = new Request([], $fields + ['brq_signature' => sha1($signatureString . $secretKey)]);
+
+        $this->settingsService
+            ->method('getSetting')
+            ->willReturn($secretKey);
+
+        // Act
+        $result = $this->signatureValidationService->validateSignature($request);
+
+        // Assert
+        $this->assertTrue($result);
+        $this->assertSame($value, $this->signatureValidationService->getSignedPushData($request)[$field]);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function idealFastCheckoutDetailFieldProvider(): array
+    {
+        return [
+            'contact first name'      => ['brq_SERVICE_ideal_ContactDetailsFirstName', 'Jan+Piet'],
+            'contact last name'       => ['brq_SERVICE_ideal_ContactDetailsLastName', 'de+Vries'],
+            'contact phone number'    => ['brq_SERVICE_ideal_ContactDetailsPhoneNumber', '+31612345678'],
+            'contact email'           => ['brq_SERVICE_ideal_ContactDetailsEmail', 'jan+shop@example.com'],
+            'shipping first name'     => ['brq_SERVICE_ideal_ShippingAddressFirstName', 'Jan+Piet'],
+            'shipping last name'      => ['brq_SERVICE_ideal_ShippingAddressLastName', 'de+Vries'],
+            'shipping company name'   => ['brq_SERVICE_ideal_ShippingAddressCompanyName', 'A+B 100%'],
+            'shipping postal code'    => ['brq_SERVICE_ideal_ShippingAddressPostalCode', '1234+AB'],
+            'shipping addition'       => ['brq_SERVICE_ideal_ShippingAddressAddition', 'A+1'],
+            'shipping house number'   => ['brq_SERVICE_ideal_ShippingAddressHouseNumber', '1+2'],
+            'shipping street'         => ['brq_SERVICE_ideal_ShippingAddressStreet', 'Straat+%2B'],
+            'shipping city'           => ['brq_SERVICE_ideal_ShippingAddressCity', 'Den+Haag'],
+            'shipping country name'   => ['brq_SERVICE_ideal_ShippingAddressCountryName', 'Nederland+'],
+            'invoice first name'      => ['brq_SERVICE_ideal_InvoiceAddressFirstName', 'Jan+Piet'],
+            'invoice last name'       => ['brq_SERVICE_ideal_InvoiceAddressLastName', 'de+Vries'],
+            'invoice company name'    => ['brq_SERVICE_ideal_InvoiceAddressCompanyName', 'A+B 100%'],
+            'invoice postal code'     => ['brq_SERVICE_ideal_InvoiceAddressPostalCode', '1234+AB'],
+            'invoice addition'        => ['brq_SERVICE_ideal_InvoiceAddressAddition', 'A+1'],
+            'invoice house number'    => ['brq_SERVICE_ideal_InvoiceAddressHouseNumber', '1+2'],
+            'invoice street'          => ['brq_SERVICE_ideal_InvoiceAddressStreet', 'Straat+%2B'],
+            'invoice city'            => ['brq_SERVICE_ideal_InvoiceAddressCity', 'Den+Haag'],
+            'invoice country name'    => ['brq_SERVICE_ideal_InvoiceAddressCountryName', 'Nederland+'],
+        ];
+    }
+
+    /**
      * Test: a signature over the still-encoded value of a non-exempt field is rejected,
      * as Buckaroo signs the decoded value.
      */

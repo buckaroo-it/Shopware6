@@ -147,6 +147,71 @@ class PushControllerSignatureValidationTest extends TestCase
     }
 
     /**
+     * Fast Checkout contact and address details may contain a + (phone number, e-mail
+     * alias). Buckaroo signs them as delivered, so such a push is accepted and the
+     * customer is updated with the details exactly as delivered.
+     */
+    public function testSignedFastCheckoutPushWithPlusSignsUpdatesTheCustomerAsDelivered(): void
+    {
+        $order = $this->orderWithCustomer('customer-id');
+        $customer = new CustomerEntity();
+        $customer->setId('customer-id');
+
+        $orderService = $this->createMock(OrderService::class);
+        $orderService->method('setSaleChannelContext')->willReturnSelf();
+        $orderService->method('getOrderById')->willReturn($order);
+        $orderService->expects($this->once())
+            ->method('updateOrderAddresses')
+            ->with(
+                $this->identicalTo($order),
+                $this->callback(
+                    static fn (array $billingData): bool => $billingData['firstName'] === 'Jan+Piet'
+                        && $billingData['street'] === 'Consumer Street 1+2'
+                ),
+                $this->callback(
+                    static fn (array $shippingData): bool => $shippingData['company'] === 'A+B 100%'
+                ),
+                self::COUNTRY_ID
+            );
+
+        $customerService = $this->createMock(CustomerService::class);
+        $customerService->method('setSaleChannelContext')->willReturnSelf();
+        $customerService->method('getCustomerById')->with('customer-id')->willReturn($customer);
+        $customerService->expects($this->once())
+            ->method('updateDummyCustomerFromPush')
+            ->with(
+                $this->identicalTo($order),
+                $this->identicalTo($customer),
+                $this->callback(
+                    static fn (array $customerData): bool => $customerData['email'] === 'consumer+shop@example.com'
+                )
+            );
+
+        $postData = $this->fastCheckoutPushData();
+        $postData['brq_SERVICE_ideal_ContactDetailsPhoneNumber'] = '+31612345678';
+        $postData['brq_SERVICE_ideal_ContactDetailsEmail'] = 'consumer+shop@example.com';
+        $postData['brq_SERVICE_ideal_InvoiceAddressFirstName'] = 'Jan+Piet';
+        $postData['brq_SERVICE_ideal_InvoiceAddressStreet'] = 'Consumer Street 1+2';
+        $postData['brq_SERVICE_ideal_ShippingAddressCompanyName'] = 'A+B 100%';
+
+        $response = $this->handlePush(
+            $this->signed($postData),
+            [
+                'orderService' => $orderService,
+                'customerService' => $customerService,
+                'checkoutHelper' => $this->checkoutHelperWithoutOrder(),
+                'eventDispatcher' => $this->createMock(EventDispatcherInterface::class),
+                'processedPushService' => $this->claimingProcessedPushService(),
+            ]
+        );
+
+        $this->assertNotSame(
+            ['status' => false, 'message' => 'buckaroo.messages.signatureIncorrect'],
+            $this->decode($response)
+        );
+    }
+
+    /**
      * A signed push without the Fast Checkout flow is processed as before and never runs
      * the Fast Checkout customer update. The order lookup returning null ends the request
      * with the existing payment error response, which is enough to show the push got past
