@@ -35,12 +35,12 @@ class WeChatPayTest extends TestCase
 
     public function testGetNameReturnsWeChatPay(): void
     {
-        $this->assertSame('WeChatPay', $this->weChatPay->getName());
+        $this->assertSame('WeChat Pay', $this->weChatPay->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void
     {
-        $this->assertSame('Pay with WeChatPay', $this->weChatPay->getDescription());
+        $this->assertSame('Pay with WeChat Pay', $this->weChatPay->getDescription());
     }
 
     public function testGetPaymentHandlerReturnsWeChatPayPaymentHandler(): void

@@ -23,7 +23,7 @@ class WeChatPay extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'WeChatPay';
+        return 'WeChat Pay';
     }
 
     /**
@@ -33,7 +33,7 @@ class WeChatPay extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with WeChatPay';
+        return 'Pay with WeChat Pay';
     }
 
     /**
@@ -76,11 +76,19 @@ class WeChatPay extends AbstractPayment
         return [
             'de-DE' => [
                 'name'        => $this->getName(),
-                'description' => 'Bezahlen mit WeChatPay',
+                'description' => 'Bezahlen mit WeChat Pay',
             ],
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met WeChat Pay',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec WeChat Pay',
             ],
         ];
     }

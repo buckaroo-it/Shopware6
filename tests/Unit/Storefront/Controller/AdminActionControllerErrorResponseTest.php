@@ -177,7 +177,7 @@ class AdminActionControllerErrorResponseTest extends TestCase
 
         $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
         $this->assertSame(
-            ['status' => false, 'message' => 'buckaroo.cannotRefundMissingPayment'],
+            ['status' => false, 'message' => 'buckaroo-payment.refund.no_payment_transaction'],
             json_decode((string)$response->getContent(), true)
         );
     }

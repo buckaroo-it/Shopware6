@@ -35,12 +35,12 @@ class TransferTest extends TestCase
 
     public function testGetNameReturnsCorrectName(): void
     {
-        $this->assertSame('Bank Transfer', $this->payment->getName());
+        $this->assertSame('Bank transfer', $this->payment->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void
     {
-        $this->assertSame('Pay with Bank Transfer', $this->payment->getDescription());
+        $this->assertSame('Pay by bank transfer', $this->payment->getDescription());
     }
 
     public function testGetPaymentHandlerReturnsCorrectHandler(): void

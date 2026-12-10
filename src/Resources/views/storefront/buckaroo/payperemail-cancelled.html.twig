@@ -11,17 +11,17 @@
           </svg>
         </div>
 
-        <div class="bkr-title">{{ 'buckaroo.payperemail.payment_cancelled'|trans|default('Payment Cancelled') }}</div>
-        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.payment_not_completed'|trans|default('The payment was not completed. Your order is still pending.') }}</div>
+        <div class="bkr-title">{{ 'buckaroo.payperemail.payment_cancelled'|trans }}</div>
+        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.payment_not_completed'|trans }}</div>
 
         <div class="bkr-badge bkr-badge--warning">
-          <strong>{{ 'buckaroo.payperemail.order_number'|trans|default('Order number') }}:</strong> {{ orderNumber }}
+          <strong>{{ 'buckaroo.payperemail.order_number'|trans }}</strong> {{ orderNumber }}
         </div>
 
-        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.can_retry'|trans|default('You can complete the payment later from your account or contact us for assistance.') }}</div>
+        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.can_retry'|trans }}</div>
 
         <div class="bkr-actions">
-          <a class="btn btn-primary" href="{{ path('frontend.home.page') }}">{{ 'buckaroo.payperemail.back_to_shop'|trans|default('Back to Shop') }}</a>
+          <a class="btn btn-primary" href="{{ path('frontend.home.page') }}">{{ 'buckaroo.payperemail.back_to_shop'|trans }}</a>
         </div>
       </div>
     </div>

@@ -13,6 +13,8 @@ use Buckaroo\Shopware6\Service\PayPalExpressCredentialsService;
 use Buckaroo\Shopware6\Service\PaymentAmountLimitService;
 use Buckaroo\Shopware6\Service\PaymentMethodRuleService;
 use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\Currency\CurrencyFormatter;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Buckaroo\Shopware6\Service\IdealIssuerService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -71,10 +73,10 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
      * @var array<mixed>
      */
     protected array $availableCreditcards = [
-        'mastercard'     => 'MasterCard',
+        'mastercard'     => 'Mastercard',
         'visa'           => 'Visa',
         'amex'           => 'American Express',
-        'vpay'           => 'VPay',
+        'vpay'           => 'V PAY',
         'maestro'        => 'Maestro',
         'visaelectron'   => 'Visa Electron',
         'cartebleuevisa' => 'Carte Bleue',
@@ -92,6 +94,7 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     protected PayPalExpressCredentialsService $paypalExpressCredentials;
     protected ?PaymentAmountLimitService $paymentAmountLimitService;
     protected PaymentMethodRuleService $paymentMethodRuleService;
+    protected ?CurrencyFormatter $currencyFormatter;
 
     public function __construct(
         SalesChannelRepository $paymentMethodRepository,
@@ -103,7 +106,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         IdealIssuerService $idealIssuerService,
         PayPalExpressCredentialsService $paypalExpressCredentials,
         ?PaymentAmountLimitService $paymentAmountLimitService = null,
-        ?PaymentMethodRuleService $paymentMethodRuleService = null
+        ?PaymentMethodRuleService $paymentMethodRuleService = null,
+        ?CurrencyFormatter $currencyFormatter = null
     ) {
         $this->paymentMethodRepository = $paymentMethodRepository;
         $this->settingsService = $settingsService;
@@ -115,6 +119,7 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         $this->paypalExpressCredentials = $paypalExpressCredentials;
         $this->paymentAmountLimitService = $paymentAmountLimitService;
         $this->paymentMethodRuleService = $paymentMethodRuleService ?? new PaymentMethodRuleService($settingsService);
+        $this->currencyFormatter = $currencyFormatter;
     }
 
     /**
@@ -276,7 +281,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
                         $currency,
                         $salesChannelId,
                         $label,
-                        $cartTotal
+                        $cartTotal,
+                        $event->getSalesChannelContext()
                     ),
                     'code' => $value,
                 ];
@@ -302,7 +308,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
                         $currency,
                         $salesChannelId,
                         $label,
-                        $cartTotal
+                        $cartTotal,
+                        $event->getSalesChannelContext()
                     ),
                     'code' => $value,
                 ];
@@ -329,7 +336,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
                     $currency,
                     $salesChannelId,
                     null,
-                    $cartTotal
+                    $cartTotal,
+                    $event->getSalesChannelContext()
                 );
             }
         }
@@ -794,7 +802,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         CurrencyEntity $currency,
         ?string $salesChannelId = null,
         ?string $label = null,
-        float $cartTotal = 0.0
+        float $cartTotal = 0.0,
+        ?SalesChannelContext $salesChannelContext = null
     ): string {
         if ($label === null) {
             $label = $this->settingsService->getSettingAsString($buckarooKey . 'Label', $salesChannelId);
@@ -804,16 +813,29 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         if ($cartTotal > 0) {
             $calculatedFee = $this->settingsService->calculateBuckarooFee($buckarooKey, $cartTotal, $salesChannelId);
             if ($calculatedFee > 0) {
-                $commonCurrencies = ['EUR', 'USD', 'GBP'];
-                if (in_array($currency->getIsoCode(), $commonCurrencies)) {
-                    $label .= ' + ' . $currency->getSymbol() . ' '.  number_format($calculatedFee, 2, '.', '');
-                } else {
-                    $label .= ' + ' . $currency->getIsoCode(). ' ' . number_format($calculatedFee, 2, '.', '');
-                }
+                $label .= ' + ' . $this->formatFee($calculatedFee, $currency, $salesChannelContext);
             }
         }
-        
+
         return $label;
+    }
+
+    /** The fee formatted in the storefront language */
+    private function formatFee(float $fee, CurrencyEntity $currency, ?SalesChannelContext $salesChannelContext): string
+    {
+        if ($this->currencyFormatter !== null && $salesChannelContext !== null) {
+            return $this->currencyFormatter->formatCurrencyByLanguage(
+                $fee,
+                $currency->getIsoCode(),
+                $salesChannelContext->getLanguageId(),
+                $salesChannelContext->getContext()
+            );
+        }
+
+        $commonCurrencies = ['EUR', 'USD', 'GBP'];
+        $prefix = in_array($currency->getIsoCode(), $commonCurrencies) ? $currency->getSymbol() : $currency->getIsoCode();
+
+        return $prefix . ' ' . number_format($fee, 2, '.', '');
     }
 
     /**

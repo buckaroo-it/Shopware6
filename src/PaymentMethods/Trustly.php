@@ -82,6 +82,14 @@ class Trustly extends AbstractPayment
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
             ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met Trustly',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec Trustly',
+            ],
         ];
     }
 }

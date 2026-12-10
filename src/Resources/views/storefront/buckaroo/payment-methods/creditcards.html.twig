@@ -12,7 +12,16 @@
             the storefront JS derives from this wrapper's computed style.
             See buckaroo-payment.creditcard.js and scss/_hosted-fields.scss.
         #}
-        <div class="bk-hosted-fields" id="bk-hosted-fields-creditcards" data-buckaroo-hosted-fields="true">
+        {% set hostedFieldsOptions = {
+            language: context.languageInfo.localeCode ?? page.header.activeLanguage.translationCode.code ?? null,
+            i18n: {
+                cardholderPlaceholder: "buckaroo.checkout.creditcards.cardholderPlaceholder"|trans|striptags,
+                expiryPlaceholder: "buckaroo.checkout.creditcards.expiryPlaceholder"|trans|striptags,
+                acceptTerms: "buckaroo.checkout.acceptTerms"|trans|striptags
+            }
+        } %}
+        <div class="bk-hosted-fields" id="bk-hosted-fields-creditcards" data-buckaroo-hosted-fields="true"
+             data-buckaroo-payment-creditcard-options="{{ hostedFieldsOptions|json_encode }}">
 
             {# Filled by the SDK on submit and posted with the confirm order form. #}
             <input type="hidden" id="buckaroo-token" name="buckaroo-token" form="confirmOrderForm">
@@ -21,7 +30,7 @@
             <div class="buckaroo-hf-error invalid-feedback mb-3" role="alert"></div>
 
             <div class="form-group">
-                <label class="form-label" id="cc-name-label">Cardholder Name</label>
+                <label class="form-label" id="cc-name-label">{{ "buckaroo.checkout.creditcards.cardholder"|trans }}</label>
                 <div class="form-control bk-hosted-field"
                      id="cc-name-wrapper"
                      role="group"
@@ -31,7 +40,7 @@
             </div>
 
             <div class="form-group">
-                <label class="form-label" id="cc-number-label">Card Number</label>
+                <label class="form-label" id="cc-number-label">{{ "buckaroo.checkout.creditcards.cardNumber"|trans }}</label>
                 <div class="form-control bk-hosted-field"
                      id="cc-number-wrapper"
                      role="group"
@@ -43,7 +52,7 @@
             <div class="row g-3">
                 <div class="col-6">
                     <div class="form-group">
-                        <label class="form-label" id="cc-expiry-label">Expiry Date</label>
+                        <label class="form-label" id="cc-expiry-label">{{ "buckaroo.checkout.creditcards.expiration"|trans }}</label>
                         <div class="form-control bk-hosted-field"
                              id="cc-expiry-wrapper"
                              role="group"
@@ -54,7 +63,7 @@
                 </div>
                 <div class="col-6">
                     <div class="form-group">
-                        <label class="form-label" id="cc-cvc-label">CVC</label>
+                        <label class="form-label" id="cc-cvc-label">{{ "buckaroo.checkout.creditcards.securityCode"|trans }}</label>
                         <div class="form-control bk-hosted-field"
                              id="cc-cvc-wrapper"
                              role="group"
@@ -66,8 +75,8 @@
             </div>
 
             <div class="bk-hosted-fields-actions">
-                <button id="pay" class="btn btn-primary" type="button">Submit</button>
-                <a class="bk-hosted-fields-cancel" href="#">Cancel</a>
+                <button id="pay" class="btn btn-primary" type="button">{{ "buckaroo.checkout.creditcards.payButton"|trans }}</button>
+                <a class="bk-hosted-fields-cancel" href="#">{{ "buckaroo.checkout.cancel"|trans }}</a>
             </div>
         </div>
 

@@ -1,54 +1,32 @@
 {
     "buckaroo-payment": {
-        "fee": "Buckaroo Gebühr",
-        "order": {
-            "refundDescription": "Rückerstattung für Bestellung #orderNumber"
-        },
+        "fee": "Buckaroo-Gebühr",
         "general": {
             "title": "Buckaroo",
-            "description": "Buckaroo Zahlung"
+            "description": "Buckaroo-Zahlungen"
         },
         "settingsForm": {
-            "save": "Speichern",
             "titleSuccess": "Erfolg",
             "titleError": "Fehler"
         },
-        "supportModal": {
-            "menuButton": "Version & Unterstützung",
-            "title": "Version & Unterstützung",
-            "support": {
-                "description": "Bevor Sie den technischen Support von Buckaroo kontaktieren, bitte holen Sie Ihren (Händler-)Schlüssel und Geheimschlüssel ab.",
-                "label1": "Buckaroo Plaza:",
-                "label2": "Telefon:",
-                "label3": "E-Mail:",
-                "label4": "Webseite:",
-                "your_version": "Ihre PHP-Version:",
-                "version": "Versionskompatibilität",
-                "information": "Informationen"
-            }
-        },
+        "saveError": "Die Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
         "tabs": {
-            "title": "Buckaroo Payment",
-            "overview": "Übersicht"
+            "title": "Buckaroo-Zahlung"
         },
         "paymentDetail": {
-            "yourLink": "Ihr Paylink",
+            "yourLink": "Ihr Paylink:",
             "paylinkButton": "Paylink erstellen",
-            "paylinkDescription": "Paylink erstellen für Bestellung",
+            "paylinkDescription": "Erstellen Sie einen Paylink für diese Bestellung.",
             "paylinkTitle": "Paylink",
             "refundTitle": "Rückerstattung",
             "transactionsTitle": "Transaktionen",
-            "amountTitle": "Betrag",
             "amountTotalTitle": "Gesamtsumme",
-            "amountRefundTotalTitle": "Gesamtsumme der Rückerstattung",
-            "amountCustomRefundTitle": "Rückerstattung individueller Betrag",
-            "buttonTitle": "Rückerstattung",
-            "successTitle": "Erfolg",
-            "successMessage": "Buckaroo-Erfolg, zurückerstattet",
-            "errorTitle": "Fehler",
-            "payTitle": "Zahlung erfassen (Capture)",
-            "payDescription": "Erfassen (Capture) und Rechnung für Bestellung erstellen",
-            "payButton": "Zahlung erfassen (Capture)",
+            "amountRefundTotalTitle": "Erstattungsbetrag gesamt",
+            "amountCustomRefundTitle": "Individuellen Betrag erstatten",
+            "buttonTitle": "Erstatten",
+            "payTitle": "Zahlung erfassen",
+            "payDescription": "Erfassen Sie die Zahlung und erstellen Sie die Rechnung für diese Bestellung.",
+            "payButton": "Zahlung erfassen",
             "klarnaMorTitle": "Klarna (MoR)",
             "klarnaMorDescription": "Verwalten Sie die Klarna-Reservierung für diese Bestellung.",
             "klarnaMorCancel": "Reservierung stornieren",
@@ -61,63 +39,72 @@
             "klarnaMorShippingButton": "Versandinformationen hinzufügen"
         },
         "orderItems": {
-            "title": "Artikel zur Rückerstattung",
+            "title": "Zu erstattende Artikel",
             "types": {
-                "id": "id",
-                "name": "Titel",
-                "quantity": "Menge zur Rückerstattung",
-                "totalAmount": "Teilsumme"
+                "name": "Produkt",
+                "quantity": "Zu erstattende Menge",
+                "totalAmount": "Zwischensumme"
             }
-        },
-        "transactionsToRefund": {
-            "title": "Rückerstattungssummen"
         },
         "transactionHistory": {
             "types": {
-                "id": "id",
                 "created_at": "Datum/Uhrzeit",
                 "total": "Gesamt",
                 "shipping_costs": "Versandkosten",
-                "total_excluding_vat": "Gesamt ohne MwSt. (VAT)",
-                "total_including_vat": "Gesamt inklusive MwSt. (VAT)",
-                "vat": "MwSt. (VAT)",
+                "total_excluding_vat": "Gesamt ohne MwSt.",
+                "vat": "MwSt.",
                 "transaction_key": "Transaktionsschlüssel",
-                "transaction_method": "Zahlungsmethode",
+                "transaction_method": "Zahlungsart",
                 "statuscode": "Status"
-            }
+            },
+            "methods": {
+                "transfer": "Überweisung",
+                "sepaDirectDebit": "SEPA-Lastschrift",
+                "creditcard": "Kredit- oder Debitkarte",
+                "giftcard": "Geschenkkarte"
+            },
+            "vatRate": "zzgl. {rate} % MwSt."
         },
-        "messageNotValid": "Dieses Feld ist nicht gültig.",
-        "messageNotBlank": "Dieses Feld darf nicht leer sein.",
         "button": {
             "labelTestApi": "Verbindung testen"
         },
         "afterpay": {
-            "setup": "Steuerzuordnung für Riverty old einrichten ",
-            "hightTaxes": "Hohe MwSt. (VAT)",
-            "middleTaxes": "Mittlere MwSt. (VAT)",
-            "lowTaxes": "Niedrige MwSt. (VAT)",
-            "zeroTaxes": "Keine MwSt. (VAT)",
-            "noTaxes": "Keine Mehrwertsteuer"
+            "setup": "Steuerzuordnung für die Riverty-Legacy-Integration einrichten",
+            "hightTaxes": "Hoher MwSt.-Satz",
+            "middleTaxes": "Mittlerer MwSt.-Satz",
+            "lowTaxes": "Niedriger MwSt.-Satz",
+            "zeroTaxes": "0 % MwSt.",
+            "noTaxes": "Keine MwSt."
         },
-        "paymentInTestMode": "Die Zahlung für diese Bestellung wurde im Testmodus durchgeführt",
+        "paymentInTestMode": "Diese Bestellung wurde im Testmodus bezahlt.",
         "refund": {
-            "not_supported": "Rückerstattung wird nicht unterstützt",
-            "already_refunded": "Diese Bestellung wurde bereits zurückerstattet",
-            "refunded_amount": "Erfolgreich von Buckaroo erstattet"
+            "not_supported": "Für diese Bestellung ist keine Rückerstattung möglich.",
+            "already_refunded": "Diese Bestellung wurde bereits erstattet.",
+            "refunded_amount": "Buckaroo hat {amount} erstattet.",
+            "invalid_amount": "Für diese Bestellung gibt es keinen Betrag zu erstatten.",
+            "missing_transaction_key": "Diese Bestellung hat keine Buckaroo-Transaktion, die erstattet werden kann.",
+            "no_payment_transaction": "Für diese Bestellung gibt es keine Zahlung, die erstattet werden kann.",
+            "giftcard_partial_not_allowed": "Geschenkkartenzahlungen können nicht teilweise erstattet werden. Erstatten Sie den vollen Betrag von {amount}."
+        },
+        "klarna_mor": {
+            "unknown_action": "Diese Klarna-Aktion wird nicht unterstützt.",
+            "missing_data_request_key": "Für diese Bestellung wurde keine Klarna-Reservierung gefunden.",
+            "reservation_cancelled": "Die Klarna-Reservierung wurde storniert.",
+            "reservation_updated": "Die Klarna-Reservierung wurde aktualisiert.",
+            "reservation_extended": "Die Klarna-Reservierung wurde verlängert.",
+            "shipping_info_added": "Die Versandinformationen wurden an Klarna übermittelt."
         },
         "test_api": {
-            "connection_ready": "Verbindung bereit",
+            "connection_ready": "Verbindung erfolgreich",
             "connection_failed": "Verbindung fehlgeschlagen"
         },
         "paylink": {
-            "invalid_amount": "Betrag ist nicht gültig",
-            "pay_link": "Ihr Zahlungslink (Paylink):"
-
+            "invalid_amount": "Der Betrag ist ungültig.",
+            "pay_link": "Ihr Paylink:"
         },
-        "missing_order_id": "Fehlende Bestell-ID",
-        "missing_transaction": "Transaktion der Bestellung nicht gefunden",
-        "general_request_error": "Leider ist ein Fehler bei der Bearbeitung Ihrer Anfrage aufgetreten. Bitte versuchen Sie es erneut.",
-        "in3LogoLabel": "Zahlungslogo:",
+        "missing_order_id": "Es wurde keine Bestellung angegeben.",
+        "missing_transaction": "Die Transaktion der Bestellung wurde nicht gefunden.",
+        "general_request_error": "Bei der Bearbeitung Ihrer Anfrage ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
         "configure-payment": "Zahlungsart konfigurieren",
         "configure-link": "Konfigurieren",
         "payment-methods": "Zahlungsarten",
@@ -127,7 +114,7 @@
             "test": "Test",
             "off": "Aus",
             "toggleLabel": "Status von {name}",
-            "configureLabel": "Konfigurieren: {name}",
+            "configureLabel": "{name} konfigurieren",
             "testUnavailable": "Der Testmodus folgt der Einstellung von {parent}.",
             "availability": {
                 "title": "Nicht im Checkout sichtbar",
@@ -143,11 +130,12 @@
             }
         },
         "paymentSettings": {
+            "cardTitleFallback": "Konfiguration",
             "statusLabel": "{method} aktivieren",
             "statusHelp": "Live nimmt echte Zahlungen an. Test nutzt die Buckaroo-Testumgebung, es wird kein echtes Geld abgebucht. Aus blendet diese Zahlungsart im Checkout aus.",
             "orderAmountLimitInvalid": "Der Mindest- und der Höchstbestellwert müssen leer oder ein positiver Betrag sein.",
             "orderAmountLimitRange": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein.",
-            "orderAmountLimitRangeSalesChannel": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein. Durch diese Änderung wird der Bereich für einen Verkaufskanal ungültig, der einen dieser Beträge überschreibt."
+            "orderAmountLimitRangeSalesChannel": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein. Durch diese Änderung würde der Bereich für einen Verkaufskanal ungültig werden, der einen dieser Beträge überschreibt."
         },
         "expressButtonPreview": {
             "unavailable": "Die Vorschau konnte nicht geladen werden."

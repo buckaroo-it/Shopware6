@@ -60,7 +60,7 @@ class GiftcardsTest extends TestCase
         $result = $this->giftcards->getName();
 
         // Assert
-        $this->assertSame('Giftcards', $result);
+        $this->assertSame('Gift cards', $result);
     }
 
     /**
@@ -72,7 +72,7 @@ class GiftcardsTest extends TestCase
         $result = $this->giftcards->getDescription();
 
         // Assert
-        $this->assertSame('Pay with Giftcards', $result);
+        $this->assertSame('Pay with a gift card', $result);
     }
 
     /**
@@ -123,8 +123,8 @@ class GiftcardsTest extends TestCase
         $result = $this->giftcards->getTranslations();
 
         // Assert
-        $this->assertSame('Giftcards', $result['de-DE']['name']);
-        $this->assertSame('Bezahlen mit Giftcards', $result['de-DE']['description']);
+        $this->assertSame('Geschenkkarten', $result['de-DE']['name']);
+        $this->assertSame('Bezahlen mit einer Geschenkkarte', $result['de-DE']['description']);
     }
 
     /**
@@ -136,8 +136,8 @@ class GiftcardsTest extends TestCase
         $result = $this->giftcards->getTranslations();
 
         // Assert
-        $this->assertSame('Giftcards', $result['en-GB']['name']);
-        $this->assertSame('Pay with Giftcards', $result['en-GB']['description']);
+        $this->assertSame('Gift cards', $result['en-GB']['name']);
+        $this->assertSame('Pay with a gift card', $result['en-GB']['description']);
     }
 
     /**

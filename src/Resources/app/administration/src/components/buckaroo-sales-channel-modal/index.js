@@ -120,7 +120,10 @@ Component.register('buckaroo-sales-channel-modal', {
                 this.$emit('saved');
             } catch (error) {
                 this.createNotificationError({
-                    message: error?.response?.data?.errors?.[0]?.detail || error?.message || String(error)
+                    message: [
+                        this.$t('buckaroo-payment.saveError'),
+                        error?.response?.data?.errors?.[0]?.detail,
+                    ].filter(Boolean).join(' ')
                 });
             } finally {
                 this.isSaving = false;

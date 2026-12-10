@@ -547,12 +547,15 @@ class ApplePayController extends AbstractPaymentController
                 $shippingMethod
             )->getShippingCosts()->getTotalPrice();
 
+            $label = $shippingMethod->getTranslation('name') ?? $shippingMethod->getName();
+            $detail = $shippingMethod->getTranslation('description') ?? $shippingMethod->getDescription();
+
             $shippingMethods[] = [
-                'label' => $shippingMethod->getName() ?? '',
+                'label' => is_string($label) ? $label : '',
                 // Apple Pay expects string amounts ("4.99"); null detail renders as "null" on the sheet
                 'amount' => $this->formatNumber($amount),
                 'identifier' => $shippingMethod->getId(),
-                'detail' => $shippingMethod->getDescription() ?? ''
+                'detail' => is_string($detail) ? $detail : ''
             ];
         }
 

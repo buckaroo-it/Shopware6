@@ -414,7 +414,7 @@ class CaptureService
         ) {
             return [
                 'status' => false,
-                'message' => $this->translator->trans("buckaroo-payment.general_error")
+                'message' => $this->translator->trans("buckaroo.capture.general_capture_error")
             ];
         }
         return null;

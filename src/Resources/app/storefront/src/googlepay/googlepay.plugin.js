@@ -16,6 +16,7 @@ export default class GooglePayPlugin extends Plugin {
     buttonColor: "black",
     buttonType: "buy",
     environment: "TEST",
+    i18n: {},
   };
 
   url = "/buckaroo";
@@ -301,7 +302,7 @@ export default class GooglePayPlugin extends Plugin {
         this.setConfirmButtonDisabled(false);
         // statusCode === 'CANCELED' means the user closed the sheet — not an error.
         if (err && err.statusCode !== "CANCELED") {
-          this.displayErrorMessage("Could not complete Google Pay payment.");
+          this.displayErrorMessage(this.paymentFailedMessage());
         }
       });
   }
@@ -412,13 +413,18 @@ export default class GooglePayPlugin extends Plugin {
             resolve({ success: true });
             window.location = resp.redirect;
           } else {
-            const message = (resp && resp.message) || "Could not complete Google Pay payment.";
+            const message = (resp && resp.message) || this.paymentFailedMessage();
             this.displayErrorMessage(message);
             resolve({ success: false, error: message });
           }
         }
       );
     });
+  }
+
+  /** Translated "payment could not be completed" message */
+  paymentFailedMessage() {
+    return this.options.i18n.payment_failed;
   }
 
   /**
@@ -431,8 +437,8 @@ export default class GooglePayPlugin extends Plugin {
       existing.remove();
     }
 
-    if (typeof message === "object") {
-      message = "Could not complete Google Pay payment.";
+    if (!message || typeof message === "object") {
+      message = this.paymentFailedMessage();
     }
 
     const content = `

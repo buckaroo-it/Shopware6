@@ -11,20 +11,20 @@
           </svg>
         </div>
 
-        <div class="bkr-title">{{ 'buckaroo.payperemail.thank_you'|trans|default('Thank you for your payment!') }}</div>
-        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.payment_received'|trans|default('Your payment has been received and your order is being processed.') }}</div>
+        <div class="bkr-title">{{ 'buckaroo.payperemail.thank_you'|trans }}</div>
+        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.payment_received'|trans }}</div>
 
         <div class="bkr-badge">
-          <strong>{{ 'buckaroo.payperemail.order_number'|trans|default('Order number') }}:</strong> {{ orderNumber }}
+          <strong>{{ 'buckaroo.payperemail.order_number'|trans }}</strong> {{ orderNumber }}
         </div>
 
-        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.confirmation_email'|trans|default('A confirmation email will be sent to you shortly with the order details.') }}</div>
+        <div class="bkr-subtitle">{{ 'buckaroo.payperemail.confirmation_email'|trans }}</div>
 
         <div class="bkr-actions">
           {% if orderDeepLink %}
-            <a class="btn btn-primary" href="{{ path('frontend.account.order.single.page', { 'deepLinkCode': orderDeepLink }) }}">{{ 'buckaroo.payperemail.view_order'|trans|default('View Order Details') }}</a>
+            <a class="btn btn-primary" href="{{ path('frontend.account.order.single.page', { 'deepLinkCode': orderDeepLink }) }}">{{ 'buckaroo.payperemail.view_order'|trans }}</a>
           {% endif %}
-          <a class="btn btn-outline-primary" href="{{ path('frontend.home.page') }}">{{ 'buckaroo.payperemail.continue_shopping'|trans|default('Continue Shopping') }}</a>
+          <a class="btn btn-outline-primary" href="{{ path('frontend.home.page') }}">{{ 'buckaroo.payperemail.continue_shopping'|trans }}</a>
         </div>
       </div>
     </div>

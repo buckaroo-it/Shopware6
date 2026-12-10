@@ -72,6 +72,14 @@ class PayPerEmail extends AbstractPayment
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
             ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met PayPerEmail',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec PayPerEmail',
+            ],
         ];
     }
 }

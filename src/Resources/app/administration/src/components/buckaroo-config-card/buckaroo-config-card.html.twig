@@ -1,7 +1,7 @@
 {% block buckaroo_config_card %}
     <sw-card class="bk-config-card" position-identifier="xxsw-system-config-content" v-if="card">
         <template #title>
-            {{ getInlineSnippet(card.title) || 'Configuration' }}
+            {{ cardTitle }}
         </template>
 
         <sw-inherit-wrapper
@@ -10,7 +10,7 @@
             :value="statusOwnValue"
             :inherited-value="statusInheritedValue"
             :has-parent="isNotDefaultSalesChannel"
-            :label="$t('buckaroo-payment.paymentSettings.statusLabel', { method: getInlineSnippet(card.title) })"
+            :label="$t('buckaroo-payment.paymentSettings.statusLabel', { method: cardTitle })"
             :help-text="statusHelpText"
             @update:value="onStatusChange"
             @input="onStatusChange"
@@ -62,7 +62,7 @@
                                         ).map(opt => ({
                                             value: opt.id,
                                             label: opt.name && typeof opt.name === 'object'
-                                                ? (opt.name[$i18n.locale] || opt.name['en-GB'] || Object.values(opt.name)[0] || opt.id)
+                                                ? (opt.name[adminLocale] || opt.name['en-GB'] || Object.values(opt.name)[0] || opt.id)
                                                 : (opt.name || opt.id)
                                         }))
                                     "

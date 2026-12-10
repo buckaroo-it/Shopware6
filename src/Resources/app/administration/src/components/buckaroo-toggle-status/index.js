@@ -166,7 +166,10 @@ Component.register("buckaroo-toggle-status", {
             } catch (error) {
                 this.$emit('input', withConfigValues(this.value, previous));
                 this.createNotificationError({
-                    message: error?.message || String(error),
+                    message: [
+                        this.$t('buckaroo-payment.saveError'),
+                        error?.response?.data?.errors?.[0]?.detail,
+                    ].filter(Boolean).join(' '),
                 });
             } finally {
                 this.isLoading = false;

@@ -31,7 +31,7 @@ class Transfer extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Bank Transfer';
+        return 'Bank transfer';
     }
 
     /**
@@ -41,7 +41,7 @@ class Transfer extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Bank Transfer';
+        return 'Pay by bank transfer';
     }
 
     /**
@@ -83,12 +83,20 @@ class Transfer extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name'        => $this->getName(),
-                'description' => 'Bezahlen mit Bank Transfer',
+                'name'        => 'Überweisung',
+                'description' => 'Bezahlen per Überweisung',
             ],
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => 'Overboeking',
+                'description' => 'Betalen per overboeking',
+            ],
+            'fr-FR' => [
+                'name'        => 'Virement bancaire',
+                'description' => 'Payer par virement bancaire',
             ],
         ];
     }

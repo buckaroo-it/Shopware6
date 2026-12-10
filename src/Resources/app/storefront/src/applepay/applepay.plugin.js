@@ -7,9 +7,10 @@ export default class ApplePayPlugin extends Plugin {
   static options = {
     page: "unknown",
     merchantId: null,
-    cultureCode: "nl-NL",
+    cultureCode: null,
     buttonStyle: "black",
     buttonType: "plain",
+    i18n: {},
   };
 
   url = "/buckaroo";
@@ -164,7 +165,7 @@ export default class ApplePayPlugin extends Plugin {
         cart.storeName,
         cart.country,
         cart.currency,
-        this.options.cultureCode,
+        this.options.cultureCode || document.documentElement.lang || "en-GB",
         this.options.merchantId,
         cart.lineItems,
         cart.totals,
@@ -186,10 +187,7 @@ export default class ApplePayPlugin extends Plugin {
       // Apple Pay cannot open here. Keep window.isApplePay true so no order is
       // placed without authorisation; surface a message and re-enable the button.
       console.warn("Apple Pay could not open the payment sheet:", e);
-      this.displayErrorMessage(
-        (this.options.i18n && this.options.i18n.cannot_create_payment) ||
-          "Apple Pay is not available in this browser."
-      );
+      this.displayErrorMessage(this.options.i18n.cannot_create_payment);
       if (this.options.page === "checkout") {
         this.setConfirmButtonDisabled(false);
       }
@@ -302,7 +300,7 @@ export default class ApplePayPlugin extends Plugin {
                   "postalAddress",
                   typeof resp.message === "string" && resp.message !== ""
                     ? resp.message
-                    : "This address cannot be processed."
+                    : this.options.i18n.address_invalid
                 )
               );
             }

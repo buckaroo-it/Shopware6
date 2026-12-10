@@ -7,12 +7,7 @@ export default class IdealFastCheckoutPlugin extends Plugin {
         page: 'unknown',
         merchantId: null,
         websiteKey: null,
-        i18n: {
-            cancel_error_message: "Payment was cancelled.",
-            cannot_create_payment: "Cannot create the payment. Please try again.",
-            customer_not_found: "You must be logged in to perform this action.",
-            general_error: "An error occurred while processing your payment."
-        }
+        i18n: {}
     }
 
     url = '/buckaroo';
@@ -34,6 +29,7 @@ export default class IdealFastCheckoutPlugin extends Plugin {
         }
         const options = JSON.parse(pluginOptionsData);
         this.options.page = options.page;
+        this.options.i18n = options.i18n || {};
 
         const checkoutButton = document.getElementById('fast-checkout-ideal-btn');
         if (!checkoutButton) {

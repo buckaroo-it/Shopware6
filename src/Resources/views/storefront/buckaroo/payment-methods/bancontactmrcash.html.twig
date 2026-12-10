@@ -7,7 +7,16 @@
         without a CVC: Bancontact cards have no security code. See
         bancontact/buckaroo-payment.bancontact.js and scss/_hosted-fields.scss.
     #}
-    <div class="bk-hosted-fields" id="bk-hosted-fields-bancontactmrcash" data-buckaroo-hosted-fields="true">
+    {% set hostedFieldsOptions = {
+        language: context.languageInfo.localeCode ?? page.header.activeLanguage.translationCode.code ?? null,
+        i18n: {
+            cardholderPlaceholder: "buckaroo.checkout.creditcards.cardholderPlaceholder"|trans|striptags,
+            expiryPlaceholder: "buckaroo.checkout.creditcards.expiryPlaceholder"|trans|striptags,
+            acceptTerms: "buckaroo.checkout.acceptTerms"|trans|striptags
+        }
+    } %}
+    <div class="bk-hosted-fields" id="bk-hosted-fields-bancontactmrcash" data-buckaroo-hosted-fields="true"
+         data-buckaroo-ban-contact-options="{{ hostedFieldsOptions|json_encode }}">
 
         {# Filled by the SDK on submit and posted with the confirm order form. #}
         <input type="hidden" id="buckaroo-token" name="buckaroo-token" form="confirmOrderForm">
@@ -50,8 +59,8 @@
         </div>
 
         <div class="bk-hosted-fields-actions">
-            <button id="pay" class="btn btn-primary" type="button">Submit</button>
-            <a class="bk-hosted-fields-cancel" href="#">Cancel</a>
+            <button id="pay" class="btn btn-primary" type="button">{{ "buckaroo.checkout.creditcards.payButton"|trans }}</button>
+            <a class="bk-hosted-fields-cancel" href="#">{{ "buckaroo.checkout.cancel"|trans }}</a>
         </div>
     </div>
 

@@ -17,6 +17,9 @@ const FOCUS_CLASS = 'bk-hosted-field--focus';
 /** Storefront class that reveals the sibling .invalid-feedback element. */
 const INVALID_CLASS = 'is-invalid';
 
+/** Languages the Hosted Fields SDK supports. */
+const SUPPORTED_LANGUAGES = ['en', 'nl', 'de', 'fr', 'es', 'it'];
+
 /** Matches a computed background that would leave the iframe see-through. */
 const TRANSPARENT_BACKGROUND = /^(transparent|rgba\(0,\s*0,\s*0,\s*0\))$/;
 
@@ -71,6 +74,12 @@ export default class BuckarooCreditCards extends Plugin {
                 placeHolder: 'MM / YY',
             },
         },
+
+        /** Storefront language, e.g. "de-DE". */
+        language: null,
+
+        /** Texts from the template. */
+        i18n: {},
     };
 
     init() {
@@ -173,7 +182,7 @@ export default class BuckarooCreditCards extends Plugin {
         }
 
         this.sdkClient = new BuckarooHostedFieldsSdk.HFClient(tokenData.access_token);
-        this.sdkClient.setLanguage('en');
+        this.sdkClient.setLanguage(this._getLanguage());
 
         await this.sdkClient.setSupportedServices(tokenData.issuers);
 
@@ -191,7 +200,7 @@ export default class BuckarooCreditCards extends Plugin {
         for (const [targetType, field] of Object.entries(this.options.fields)) {
             const config = {
                 id: field.id,
-                placeHolder: field.placeHolder,
+                placeHolder: this._getPlaceholder(targetType, field),
                 labelSelector: `#${field.labelId}`,
                 baseStyling: styling,
             };
@@ -202,6 +211,28 @@ export default class BuckarooCreditCards extends Plugin {
 
             await this.sdkClient[FIELD_MOUNT_METHODS[targetType]](`#${field.wrapperId}`, config);
         }
+    }
+
+    /** Two-letter storefront language the SDK supports, or English. */
+    _getLanguage() {
+        const locale = this.options.language || document.documentElement.lang || 'en';
+        const language = String(locale).slice(0, 2).toLowerCase();
+
+        return SUPPORTED_LANGUAGES.includes(language) ? language : 'en';
+    }
+
+    /** Translated placeholder for the name and expiry fields. */
+    _getPlaceholder(targetType, field) {
+        const i18n = this.options.i18n || {};
+
+        if (targetType === 'CardHolderName' && i18n.cardholderPlaceholder) {
+            return i18n.cardholderPlaceholder;
+        }
+        if (targetType === 'ExpiryDate' && i18n.expiryPlaceholder) {
+            return i18n.expiryPlaceholder;
+        }
+
+        return field.placeHolder;
     }
 
     /**
@@ -395,7 +426,7 @@ export default class BuckarooCreditCards extends Plugin {
         const hint = this.el.querySelector('.buckaroo-hf-error');
         if (hint) {
             const message = formIsValid && !tosIsChecked
-                ? 'Please accept the terms and conditions to place your order.'
+                ? this.options.i18n.acceptTerms || ''
                 : '';
 
             hint.textContent = message;

@@ -23,7 +23,7 @@ class Kbc extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Kbc';
+        return 'KBC';
     }
 
     /**
@@ -71,6 +71,14 @@ class Kbc extends AbstractPayment
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met KBC',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec KBC',
             ],
         ];
     }

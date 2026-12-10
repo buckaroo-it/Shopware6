@@ -81,8 +81,12 @@ class PayByBank extends AbstractPayment
                 'description' => $this->getDescription(),
             ],
             'nl-NL' => [
-                'name'        => 'Betalen per bank',
-                'description' => $this->getDescription(),
+                'name'        => $this->getName(),
+                'description' => 'Betalen met PayByBank',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec PayByBank',
             ],
         ];
     }

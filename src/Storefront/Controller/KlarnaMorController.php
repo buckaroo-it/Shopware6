@@ -58,7 +58,7 @@ class KlarnaMorController extends StorefrontController
 
         if (empty($action) || !is_string($action)) {
             return new JsonResponse(
-                ['status' => false, 'message' => 'Missing or invalid action parameter'],
+                ['status' => false, 'message' => $this->trans('buckaroo-payment.klarna_mor.unknown_action')],
                 Response::HTTP_BAD_REQUEST
             );
         }

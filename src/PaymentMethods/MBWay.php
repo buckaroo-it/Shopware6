@@ -23,7 +23,7 @@ class MBWay extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'MBWay';
+        return 'MB WAY';
     }
 
     /**
@@ -33,7 +33,7 @@ class MBWay extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with MBWay';
+        return 'Pay with MB WAY';
     }
 
     /**
@@ -76,11 +76,19 @@ class MBWay extends AbstractPayment
         return [
             'de-DE' => [
                 'name'        => $this->getName(),
-                'description' => 'Bezahlen mit MBWay',
+                'description' => 'Bezahlen mit MB WAY',
             ],
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met MB WAY',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec MB WAY',
             ],
         ];
     }

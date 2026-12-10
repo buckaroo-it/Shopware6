@@ -1,128 +1,115 @@
 {
     "buckaroo-payment": {
-        "fee": "Frais de Buckaroo",
-        "order": {
-            "refundDescription": "Remboursement pour la commande #orderNumber"
-        },
+        "fee": "Frais Buckaroo",
         "general": {
             "title": "Buckaroo",
-            "description": "Paiement Buckaroo"
+            "description": "Paiements Buckaroo"
         },
         "settingsForm": {
-            "save": "Enregistrer",
             "titleSuccess": "Succès",
             "titleError": "Erreur"
         },
-        "supportModal": {
-            "menuButton": "Version et support",
-            "title": "Version et support",
-            "support": {
-                "description": "Avant de contacter le support technique de Buckaroo, veuillez récupérer votre clé de site web et votre clé secrète.",
-                "label1": "Buckaroo Plaza:",
-                "label2": "Téléphone:",
-                "label3": "E-mail:",
-                "label4": "Site Web:",
-                "your_version": "Votre version PHP:",
-                "version": "Compatibilité de version",
-                "information": "Information"
-            }
-        },
+        "saveError": "Les modifications n'ont pas pu être enregistrées. Veuillez réessayer.",
         "tabs": {
-            "title": "Paiement Buckaroo",
-            "overview": "Vue d'ensemble"
+            "title": "Paiement Buckaroo"
         },
         "paymentDetail": {
-            "yourLink": "Votre lien de paiement (Paylink)",
-            "paylinkButton": "Créer un lien de paiement (Paylink)",
-            "paylinkDescription": "Créer un lien de paiement pour la commande (Paylink)",
-            "paylinkTitle": "Lien de paiement (Paylink)",
+            "yourLink": "Votre Paylink :",
+            "paylinkButton": "Créer un Paylink",
+            "paylinkDescription": "Créez un Paylink pour cette commande.",
+            "paylinkTitle": "Paylink",
             "refundTitle": "Remboursement",
             "transactionsTitle": "Transactions",
-            "amountTitle": "Montant",
             "amountTotalTitle": "Total général",
-            "amountRefundTotalTitle": "Total général du remboursement",
-            "amountCustomRefundTitle": "Montant personnalisé du remboursement",
-            "buttonTitle": "Remboursement",
-            "successTitle": "Succès",
-            "successMessage": "Remboursement Buckaroo réussi ",
-            "errorTitle": "Erreur",
-            "payTitle": "Capture de paiement",
-            "payDescription": "Capturer et créer une facture pour la commande",
+            "amountRefundTotalTitle": "Total du remboursement",
+            "amountCustomRefundTitle": "Rembourser un montant personnalisé",
+            "buttonTitle": "Rembourser",
+            "payTitle": "Capturer le paiement",
+            "payDescription": "Capturez le paiement et créez la facture de cette commande.",
             "payButton": "Capturer le paiement",
             "klarnaMorTitle": "Klarna (MoR)",
-            "klarnaMorDescription": "Gérez la réservation Klarna pour cette commande.",
+            "klarnaMorDescription": "Gérez la réservation Klarna de cette commande.",
             "klarnaMorCancel": "Annuler la réservation",
             "klarnaMorCancelButton": "Annuler la réservation",
             "klarnaMorUpdate": "Mettre à jour la réservation",
             "klarnaMorUpdateButton": "Mettre à jour la réservation",
             "klarnaMorExtend": "Prolonger la réservation",
             "klarnaMorExtendButton": "Prolonger la réservation",
-            "klarnaMorShipping": "Ajouter les infos d'expédition",
-            "klarnaMorShippingButton": "Ajouter les infos d'expédition"
+            "klarnaMorShipping": "Ajouter les informations d'expédition",
+            "klarnaMorShippingButton": "Ajouter les informations d'expédition"
         },
         "orderItems": {
             "title": "Articles à rembourser",
             "types": {
-                "id": "ID",
-                "name": "Titre",
+                "name": "Produit",
                 "quantity": "Quantité à rembourser",
                 "totalAmount": "Sous-total"
             }
         },
-        "transactionsToRefund": {
-            "title": "Totals des remboursements"
-        },
         "transactionHistory": {
             "types": {
-                "id": "ID",
                 "created_at": "Date/heure",
                 "total": "Total",
                 "shipping_costs": "Frais de livraison",
-                "total_excluding_vat": "Total hors TVA (VAT)",
-                "total_including_vat": "Total TTC (VAT)",
-                "vat": "TVA (VAT)",
+                "total_excluding_vat": "Total HT",
+                "vat": "TVA",
                 "transaction_key": "Clé de transaction",
                 "transaction_method": "Moyen de paiement",
                 "statuscode": "Statut"
-            }
+            },
+            "methods": {
+                "transfer": "Virement bancaire",
+                "sepaDirectDebit": "Prélèvement SEPA",
+                "creditcard": "Carte de crédit ou de débit",
+                "giftcard": "Carte cadeau"
+            },
+            "vatRate": "TVA à {rate} %"
         },
-        "messageNotValid": "Ce champ n'est pas valide.",
-        "messageNotBlank": "Ce champ ne doit pas être vide.",
         "button": {
             "labelTestApi": "Tester la connexion"
         },
         "afterpay": {
-            "setup": "Configurer l'association fiscale pour Riverty (old) ",
-            "hightTaxes": "Taxes TVA élevées (VAT)",
-            "middleTaxes": "Taxes TVA moyennes (VAT)",
-            "lowTaxes": "Taxes TVA basses (VAT)",
-            "zeroTaxes": "Zéro TVA (VAT)",
-            "noTaxes": "Pas de taxe de TVA (VAT)"
+            "setup": "Configurer la correspondance des taxes pour l'intégration legacy Riverty",
+            "hightTaxes": "Taux de TVA élevé",
+            "middleTaxes": "Taux de TVA intermédiaire",
+            "lowTaxes": "Taux de TVA réduit",
+            "zeroTaxes": "TVA à 0 %",
+            "noTaxes": "Sans TVA"
         },
-        "paymentInTestMode": "Le paiement pour cette commande a été effectué en mode test",
+        "paymentInTestMode": "Cette commande a été payée en mode test.",
         "refund": {
-            "not_supported": "Le remboursement n'est pas pris en charge",
-            "already_refunded": "Cette commande a déjà été remboursée",
-            "refunded_amount": "Remboursement réussi par Buckaroo"
+            "not_supported": "Le remboursement n'est pas possible pour cette commande.",
+            "already_refunded": "Cette commande a déjà été remboursée.",
+            "refunded_amount": "Buckaroo a remboursé {amount}.",
+            "invalid_amount": "Cette commande n'a aucun montant à rembourser.",
+            "missing_transaction_key": "Cette commande n'a aucune transaction Buckaroo à rembourser.",
+            "no_payment_transaction": "Il n'y a aucun paiement à rembourser pour cette commande.",
+            "giftcard_partial_not_allowed": "Les paiements par carte cadeau ne peuvent pas être remboursés partiellement. Remboursez le montant total de {amount}."
+        },
+        "klarna_mor": {
+            "unknown_action": "Cette action Klarna n'est pas prise en charge.",
+            "missing_data_request_key": "Aucune réservation Klarna n'a été trouvée pour cette commande.",
+            "reservation_cancelled": "La réservation Klarna a été annulée.",
+            "reservation_updated": "La réservation Klarna a été mise à jour.",
+            "reservation_extended": "La réservation Klarna a été prolongée.",
+            "shipping_info_added": "Les informations d'expédition ont été envoyées à Klarna."
         },
         "test_api": {
-            "connection_ready": "Connexion prête",
+            "connection_ready": "Connexion réussie",
             "connection_failed": "Échec de la connexion"
         },
         "paylink": {
-            "invalid_amount": "Le montant n'est pas valide",
-            "pay_link": "Votre lien de paiement (Paylink):"
-
+            "invalid_amount": "Le montant n'est pas valide.",
+            "pay_link": "Votre Paylink :"
         },
-        "missing_order_id": "Identifiant de commande manquant",
-        "missing_transaction": "Transaction de commande introuvable",
-        "general_request_error": "Malheureusement, une erreur s'est produite lors du traitement de votre demande. Veuillez réessayer.",
-        "in3LogoLabel":"Logo de paiement:",
+        "missing_order_id": "Aucune commande n'a été indiquée.",
+        "missing_transaction": "La transaction de la commande est introuvable.",
+        "general_request_error": "Une erreur s'est produite lors du traitement de votre demande. Veuillez réessayer.",
         "configure-payment": "Configurer le moyen de paiement",
         "configure-link": "Configurer",
         "payment-methods": "Moyens de paiement",
         "paymentList": {
-            "summary": "{active} moyens de paiement actifs sur {total}",
+            "summary": "{active} sur {total} moyens de paiement actifs",
             "live": "Live",
             "test": "Test",
             "off": "Inactif",
@@ -139,12 +126,13 @@
                 "modalTitle": "Canaux de vente pour {name}",
                 "modalDescription": "Choisissez dans quels canaux de vente Shopware propose ce moyen de paiement. Les clients ne le voient au paiement que dans les canaux de vente sélectionnés, indépendamment du paramètre Buckaroo.",
                 "defaultPaymentMethodLabel": "{name} (moyen de paiement par défaut)",
-                "defaultPaymentMethodHint": "Ce moyen de paiement reste sélectionné dans les canaux de vente où il est le moyen de paiement par défaut. Pour l'y retirer, choisissez d'abord un autre moyen de paiement par défaut dans les paramètres du canal de vente."
+                "defaultPaymentMethodHint": "Ce moyen de paiement reste sélectionné dans les canaux de vente où il est le moyen de paiement par défaut. Pour l'en retirer, choisissez d'abord un autre moyen de paiement par défaut dans les paramètres du canal de vente."
             }
         },
         "paymentSettings": {
+            "cardTitleFallback": "Configuration",
             "statusLabel": "Activer {method}",
-            "statusHelp": "Live accepte de vrais paiements. Test utilise l'environnement de test Buckaroo, aucun argent réel n'est débité. Inactif masque ce moyen de paiement au paiement.",
+            "statusHelp": "Live accepte de vrais paiements. Test utilise l'environnement de test Buckaroo, donc aucun argent réel n'est débité. Inactif masque ce moyen de paiement au paiement.",
             "orderAmountLimitInvalid": "Les montants minimum et maximum de commande doivent être vides ou positifs.",
             "orderAmountLimitRange": "Le montant minimum de commande doit être inférieur au montant maximum de commande.",
             "orderAmountLimitRangeSalesChannel": "Le montant minimum de commande doit être inférieur au montant maximum de commande. Cette modification rendrait la plage invalide pour un canal de vente qui remplace l'un de ces montants."

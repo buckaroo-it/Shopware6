@@ -2,6 +2,7 @@ const { Component, Filter } = Shopware;
 import template from "./buckaroo-payment-list.html.twig";
 import "./style.scss";
 import { isPaymentEnabled, withInheritedValues, SHARED_ENVIRONMENT_METHODS } from '../../utils/payment-status';
+import { getAdminLocale } from '../../utils/admin-locale';
 
 Component.register("buckaroo-payment-list", {
     template,
@@ -322,7 +323,7 @@ Component.register("buckaroo-payment-list", {
                 if (card && card.title) {
                     try {
                         if (typeof card.title === 'object' && card.title !== null) {
-                            const locale = this.$i18n?.locale || 'en-GB';
+                            const locale = getAdminLocale(this.$i18n);
 
                             if (card.title[locale]) {
                                 return card.title[locale];
@@ -355,8 +356,7 @@ Component.register("buckaroo-payment-list", {
                 }
             }
 
-            const payment = this.payments.find(payment => payment.code === code);
-            return payment ? payment.code : 'Unknown Payment';
+            return code;
         },
         assetFilter(path) {
             return Filter.getByName('asset')(path);

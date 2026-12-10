@@ -145,7 +145,7 @@ class RefundServiceTest extends TestCase
 
         $this->translator
             ->method('trans')
-            ->with('buckaroo-payment.capture.invalid_amount')
+            ->with('buckaroo-payment.refund.invalid_amount')
             ->willReturn('Invalid amount');
 
         // Act
@@ -252,7 +252,7 @@ class RefundServiceTest extends TestCase
 
         $this->translator
             ->method('trans')
-            ->with('buckaroo-payment.general_error')
+            ->with('buckaroo-payment.refund.missing_transaction_key')
             ->willReturn('General error');
 
         // Act
@@ -536,13 +536,16 @@ class RefundServiceTest extends TestCase
             ]
         ];
 
+        $this->translator->method('trans')->willReturnArgument(0);
+
         // Act
         $result = $this->refundService->refundAll($request, $order, $this->context, $transactionsToRefund);
 
         // Assert
         $this->assertCount(1, $result);
         $this->assertFalse($result[0]['status']);
-        $this->assertStringContainsString('Cannot partial refund giftcard', $result[0]['message']);
+        $this->assertSame('buckaroo-payment.refund.giftcard_partial_not_allowed', $result[0]['message']);
+        $this->assertSame('50 EUR', $result[0]['amount']);
     }
 
     /**

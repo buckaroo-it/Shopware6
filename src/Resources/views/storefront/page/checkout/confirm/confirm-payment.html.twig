@@ -3,15 +3,21 @@
 
 {% block page_checkout_confirm_payment_inner %}
     {{ parent() }}
+    {% set expressI18n = {
+        cancel_error_message: "buckaroo.checkout.cancelOrderMessage"|trans|sw_sanitize,
+        cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize,
+        customer_not_found: "buckaroo.checkout.customerNotFound"|trans|sw_sanitize,
+        general_error: "buckaroo.checkout.paymentProcessingError"|trans|sw_sanitize,
+        payment_failed: "buckaroo.checkout.googlePayFailed"|trans|sw_sanitize,
+        address_invalid: "buckaroo.checkout.addressInvalid"|trans|sw_sanitize
+    } %}
+
     {% if context.paymentMethod.formattedHandlerIdentifier == 'handler_buckaroo_applepaypaymenthandler' %}
         {% set applePayConfig = {
             page: "checkout",
             merchantId: page.extensions.buckaroo.applePayMerchantId,
             cultureCode: context.languageInfo.localeCode ?? page.header.activeLanguage.translationCode.code,
-             i18n: {
-                cancel_error_message: "buckaroo.checkout.cancelOrderMessage"|trans|sw_sanitize,
-                cannot_create_payment :"buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize
-            }
+            i18n: expressI18n
         } %}
 
 
@@ -25,7 +31,8 @@
             gatewayMerchantId: page.extensions.buckaroo.googlepayGatewayMerchantId,
             merchantName: page.extensions.buckaroo.websiteKey,
             buttonColor: page.extensions.buckaroo.googlepayButtonStyle,
-            environment: page.extensions.buckaroo.googlepayEnvironment
+            environment: page.extensions.buckaroo.googlepayEnvironment,
+            i18n: expressI18n
         } %}
 
         {#
@@ -40,10 +47,6 @@
 
     {% if page.extensions.buckaroo %}
         {% set buckaroo = page.extensions.buckaroo %}
-        {% set expressI18n = {
-            cancel_error_message: "buckaroo.checkout.cancelOrderMessage"|trans|sw_sanitize,
-            cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize
-        } %}
 
         {#
             Apple Pay and Google Pay are passed page: "cart" here on purpose. Both
@@ -76,7 +79,8 @@
                 merchantName: buckaroo.websiteKey,
                 buttonColor: buckaroo.googlepayButtonStyle,
                 buttonType: buckaroo.googlepayButtonType,
-                environment: buckaroo.googlepayEnvironment
+                environment: buckaroo.googlepayEnvironment,
+                i18n: expressI18n
             } : null,
             idealOptions: buckaroo.showIdealFastCheckout ? {
                 page: "checkout",

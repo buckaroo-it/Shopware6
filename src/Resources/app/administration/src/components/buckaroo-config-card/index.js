@@ -8,6 +8,7 @@ import {
     overridesInheritedValue,
     withConfigValues
 } from '../../utils/payment-status';
+import { getAdminLocale } from '../../utils/admin-locale';
 
 const { Component } = Shopware;
 
@@ -76,6 +77,15 @@ Component.register('buckaroo-config-card', {
         }
     },
     computed: {
+        cardTitle() {
+            return this.getInlineSnippet(this.card?.title)
+                || this.$t('buckaroo-payment.paymentSettings.cardTitleFallback');
+        },
+
+        adminLocale() {
+            return getAdminLocale(this.$i18n);
+        },
+
         /**
          * Payment method code when this card belongs to a payment method with an on/off setting,
          * so the Live / Test / Off control replaces its "Enabled" and "Test or Live" fields.
@@ -385,7 +395,7 @@ Component.register('buckaroo-config-card', {
                                     let extractedLabel = this.getInlineSnippet(configElement.label);
                                     if (!extractedLabel || (typeof extractedLabel === 'string' && extractedLabel.trim().length === 0)) {
                                         if (typeof configElement.label === 'object' && configElement.label !== null) {
-                                            const locale = this.$i18n?.locale || 'en-GB';
+                                            const locale = getAdminLocale(this.$i18n);
                                             extractedLabel = configElement.label[locale] || configElement.label['en-GB'] || Object.values(configElement.label)[0] || null;
                                         } else if (typeof configElement.label === 'string') {
                                             extractedLabel = configElement.label;
@@ -400,7 +410,7 @@ Component.register('buckaroo-config-card', {
                                     let extractedLabel = this.getInlineSnippet(configElement.config.label);
                                     if (!extractedLabel || (typeof extractedLabel === 'string' && extractedLabel.trim().length === 0)) {
                                         if (typeof configElement.config.label === 'object' && configElement.config.label !== null) {
-                                            const locale = this.$i18n?.locale || 'en-GB';
+                                            const locale = getAdminLocale(this.$i18n);
                                             extractedLabel = configElement.config.label[locale] || configElement.config.label['en-GB'] || Object.values(configElement.config.label)[0] || null;
                                         } else if (typeof configElement.config.label === 'string') {
                                             extractedLabel = configElement.config.label;
@@ -423,7 +433,7 @@ Component.register('buckaroo-config-card', {
                         let extractedLabel = this.getInlineSnippet(element.label);
                         if (!extractedLabel || (typeof extractedLabel === 'string' && extractedLabel.trim().length === 0)) {
                             if (typeof element.label === 'object' && element.label !== null) {
-                                const locale = this.$i18n?.locale || 'en-GB';
+                                const locale = getAdminLocale(this.$i18n);
                                 extractedLabel = element.label[locale] || element.label['en-GB'] || Object.values(element.label)[0] || null;
                             } else if (typeof element.label === 'string') {
                                 extractedLabel = element.label;
@@ -438,7 +448,7 @@ Component.register('buckaroo-config-card', {
                             let extractedLabel = this.getInlineSnippet(rawElement.label);
                             if (!extractedLabel || (typeof extractedLabel === 'string' && extractedLabel.trim().length === 0)) {
                                 if (typeof rawElement.label === 'object' && rawElement.label !== null) {
-                                    const locale = this.$i18n?.locale || 'en-GB';
+                                    const locale = getAdminLocale(this.$i18n);
                                     extractedLabel = rawElement.label[locale] || rawElement.label['en-GB'] || Object.values(rawElement.label)[0] || null;
                                 } else if (typeof rawElement.label === 'string') {
                                     extractedLabel = rawElement.label;
@@ -524,8 +534,8 @@ Component.register('buckaroo-config-card', {
             if (element.type === 'bool') {
                 binding.value = currentValue;
                 // Only set fallback label for SW >= 6.7.4.0 to avoid duplicate labels in older versions
-                if (useEnhancedLabels && (!binding.label || (typeof binding.label === 'string' && binding.label.trim().length === 0))) {
-                    binding.label = binding.config?.label || element.name.replace('BuckarooPayments.config.', '').replace(/([A-Z])/g, ' $1').trim();
+                if (useEnhancedLabels && (!binding.label || (typeof binding.label === 'string' && binding.label.trim().length === 0)) && binding.config?.label) {
+                    binding.label = binding.config.label;
                 }
             }
             
@@ -566,9 +576,13 @@ Component.register('buckaroo-config-card', {
         },
 
         getInlineSnippet(title) {
+            if (title === null || title === undefined) {
+                return '';
+            }
+
             try {
-                if (typeof title === 'object' && title !== null) {
-                    const locale = this.$i18n?.locale || 'en-GB';
+                if (typeof title === 'object') {
+                    const locale = getAdminLocale(this.$i18n);
                     
                     if (title[locale]) {
                         return title[locale];

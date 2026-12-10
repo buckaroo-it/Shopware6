@@ -1017,7 +1017,7 @@ class CaptureServiceTest extends TestCase
 
         $this->assertSame([
             'status' => false,
-            'message' => 'buckaroo-payment.general_error',
+            'message' => 'buckaroo.capture.general_capture_error',
         ], $result);
     }
 

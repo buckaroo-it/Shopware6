@@ -72,6 +72,14 @@ class Bancontact extends AbstractPayment
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
             ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met Bancontact',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec Bancontact',
+            ],
         ];
     }
 }

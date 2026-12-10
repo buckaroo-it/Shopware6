@@ -82,11 +82,11 @@ class KlarnaKp extends AbstractPayment
             ],
             'nl-NL' => [
                 'name'        => $this->getName(),
-                'description' => $this->getDescription(),
+                'description' => 'Betalen met Klarna',
             ],
             'fr-FR' => [
                 'name'        => $this->getName(),
-                'description' => $this->getDescription(),
+                'description' => 'Payer avec Klarna',
             ],
         ];
     }

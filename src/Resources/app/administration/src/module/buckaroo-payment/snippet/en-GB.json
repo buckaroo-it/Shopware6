@@ -1,53 +1,31 @@
 {
     "buckaroo-payment": {
-        "fee": "Buckaroo Fee",
-        "order": {
-            "refundDescription": "Refund for order #orderNumber"
-        },
+        "fee": "Buckaroo fee",
         "general": {
             "title": "Buckaroo",
-            "description": "Buckaroo Payment"
+            "description": "Buckaroo payments"
         },
         "settingsForm": {
-            "save": "Save",
             "titleSuccess": "Success",
             "titleError": "Error"
         },
-        "supportModal": {
-            "menuButton": "Version & Support",
-            "title": "Version & Support",
-            "support": {
-                "description": "Before contacting Buckaroo technical support, please retrieve your (Merchant) key, Secret key, certificate and certificate thumbprint.",
-                "label1": "Buckaroo Payment Plaza:",
-                "label2": "Phone:",
-                "label3": "E-mail:",
-                "label4": "Website:",
-                "your_version": "Your PHP version:",
-                "version": "Version compatibility",
-                "information": "Information"
-            }
-        },
+        "saveError": "The changes could not be saved. Please try again.",
         "tabs": {
-            "title": "Buckaroo Payment",
-            "overview": "Overview"
+            "title": "Buckaroo payment"
         },
         "paymentDetail": {
-            "yourLink": "Your Paylink",
-            "paylinkButton": "Create paylink",
-            "paylinkDescription": "Create paylink for order",
+            "yourLink": "Your Paylink:",
+            "paylinkButton": "Create Paylink",
+            "paylinkDescription": "Create a Paylink for this order.",
             "paylinkTitle": "Paylink",
             "refundTitle": "Refund",
             "transactionsTitle": "Transactions",
-            "amountTitle": "Amount",
             "amountTotalTitle": "Grand total",
-            "amountRefundTotalTitle": "Refund Grand total",
-            "amountCustomRefundTitle": "Refund custom amount",
+            "amountRefundTotalTitle": "Refund total",
+            "amountCustomRefundTitle": "Refund a custom amount",
             "buttonTitle": "Refund",
-            "successTitle": "Success",
-            "successMessage": "Buckaroo success refunded ",
-            "errorTitle": "Error",
             "payTitle": "Capture payment",
-            "payDescription": "Capture and create invoice for order",
+            "payDescription": "Capture the payment and create the invoice for this order.",
             "payButton": "Capture payment",
             "klarnaMorTitle": "Klarna (MoR)",
             "klarnaMorDescription": "Manage the Klarna reservation for this order.",
@@ -57,68 +35,77 @@
             "klarnaMorUpdateButton": "Update reservation",
             "klarnaMorExtend": "Extend reservation",
             "klarnaMorExtendButton": "Extend reservation",
-            "klarnaMorShipping": "Add shipping info",
-            "klarnaMorShippingButton": "Add shipping info"
+            "klarnaMorShipping": "Add shipping information",
+            "klarnaMorShippingButton": "Add shipping information"
         },
         "orderItems": {
-            "title": "Items to Refund",
+            "title": "Items to refund",
             "types": {
-                "id": "id",
-                "name": "Title",
-                "quantity": "Qty to Refund",
+                "name": "Product",
+                "quantity": "Quantity to refund",
                 "totalAmount": "Subtotal"
             }
         },
-        "transactionsToRefund": {
-            "title": "Refund Totals"
-        },
         "transactionHistory": {
             "types": {
-                "id": "id",
                 "created_at": "Date/time",
                 "total": "Total",
                 "shipping_costs": "Shipping costs",
                 "total_excluding_vat": "Total excluding VAT",
-                "total_including_vat": "Total including VAT",
                 "vat": "VAT",
                 "transaction_key": "Transaction key",
                 "transaction_method": "Payment method",
                 "statuscode": "Status"
-            }
+            },
+            "methods": {
+                "transfer": "Bank transfer",
+                "sepaDirectDebit": "SEPA Direct Debit",
+                "creditcard": "Credit or debit card",
+                "giftcard": "Gift card"
+            },
+            "vatRate": "plus {rate}% VAT"
         },
-        "messageNotValid": "This field not valid.",
-        "messageNotBlank": "This field must not be empty.",
         "button": {
             "labelTestApi": "Test connection"
         },
         "afterpay": {
-            "setup": "Setup tax association for Riverty old ",
-            "hightTaxes": "High VAT taxes",
-            "middleTaxes": "Middle VAT taxes",
-            "lowTaxes": "Low VAT taxes",
-            "zeroTaxes": "Zero VAT",
-            "noTaxes": "No VAT tax"
+            "setup": "Set up the tax mapping for the Riverty legacy gateway",
+            "hightTaxes": "High VAT rate",
+            "middleTaxes": "Middle VAT rate",
+            "lowTaxes": "Low VAT rate",
+            "zeroTaxes": "0% VAT",
+            "noTaxes": "No VAT"
         },
-        "paymentInTestMode": "The payment for this order was made in test mode",
+        "paymentInTestMode": "This order was paid in test mode.",
         "refund": {
-            "not_supported": "Refund is not supported",
-            "already_refunded": "This order is already refunded",
-            "refunded_amount": "Buckaroo success refunded"
+            "not_supported": "Refunds are not supported for this order.",
+            "already_refunded": "This order has already been refunded.",
+            "refunded_amount": "Buckaroo refunded {amount}.",
+            "invalid_amount": "This order has no amount to refund.",
+            "missing_transaction_key": "This order has no Buckaroo transaction to refund.",
+            "no_payment_transaction": "There is no payment to refund for this order.",
+            "giftcard_partial_not_allowed": "Gift card payments can't be partially refunded. Refund the full amount of {amount}."
+        },
+        "klarna_mor": {
+            "unknown_action": "This Klarna action is not supported.",
+            "missing_data_request_key": "No Klarna reservation was found for this order.",
+            "reservation_cancelled": "The Klarna reservation has been cancelled.",
+            "reservation_updated": "The Klarna reservation has been updated.",
+            "reservation_extended": "The Klarna reservation has been extended.",
+            "shipping_info_added": "The shipping information has been sent to Klarna."
         },
         "test_api": {
-            "connection_ready": "Connection ready",
+            "connection_ready": "Connection successful",
             "connection_failed": "Connection failed"
         },
         "paylink": {
-            "invalid_amount": "Amount is not valid",
+            "invalid_amount": "The amount is not valid.",
             "pay_link": "Your Paylink:"
-
         },
-        "missing_order_id": "Missing order orderId",
-        "missing_transaction": "Order transaction not found",
-        "general_request_error": "Unfortunately an error occurred while processing your request. Please try again.",
-        "in3LogoLabel":"Payment Logo:",
-        "configure-payment": "Configure payment",
+        "missing_order_id": "No order was specified.",
+        "missing_transaction": "The order transaction could not be found.",
+        "general_request_error": "An error occurred while processing your request. Please try again.",
+        "configure-payment": "Configure payment method",
         "configure-link": "Configure",
         "payment-methods": "Payment methods",
         "paymentList": {
@@ -132,22 +119,23 @@
             "availability": {
                 "title": "Not shown at checkout",
                 "inactive": "This payment method is deactivated in Shopware's payment settings. Shopware won't show it at checkout, even when it's active in Buckaroo.",
-                "notInSalesChannel": "This payment method isn't added to the selected sales channel in Shopware yet. Shopware only shows payment methods that are added to the sales channel. This is separate from the Buckaroo setting.",
-                "noSalesChannel": "This payment method isn't added to any sales channel in Shopware yet. Shopware only shows payment methods that are added to a sales channel. This is separate from the Buckaroo setting.",
-                "assign": "Assign sales channels",
+                "notInSalesChannel": "This payment method hasn't been added to the selected Sales Channel in Shopware yet. Shopware only shows payment methods that are added to the Sales Channel. This is separate from the Buckaroo setting.",
+                "noSalesChannel": "This payment method hasn't been added to any Sales Channel in Shopware yet. Shopware only shows payment methods that are added to a Sales Channel. This is separate from the Buckaroo setting.",
+                "assign": "Assign Sales Channels",
                 "openSettings": "Open payment settings",
-                "modalTitle": "Sales channels for {name}",
-                "modalDescription": "Choose in which sales channels Shopware offers this payment method. Customers only see it at checkout in the selected sales channels, regardless of the Buckaroo setting.",
+                "modalTitle": "Sales Channels for {name}",
+                "modalDescription": "Choose in which Sales Channels Shopware offers this payment method. Customers only see it at checkout in the selected Sales Channels, regardless of the Buckaroo setting.",
                 "defaultPaymentMethodLabel": "{name} (default payment method)",
-                "defaultPaymentMethodHint": "This payment method stays selected in the sales channels where it is the default payment method. To remove it there, first choose another default payment method in the sales channel settings."
+                "defaultPaymentMethodHint": "This payment method stays selected in the Sales Channels where it is the default payment method. To remove it there, first choose another default payment method in the Sales Channel settings."
             }
         },
         "paymentSettings": {
+            "cardTitleFallback": "Configuration",
             "statusLabel": "Enable {method}",
             "statusHelp": "Live accepts real payments. Test uses the Buckaroo test environment, so no real money is charged. Off hides this payment method at checkout.",
-            "orderAmountLimitInvalid": "The minimum and maximum order amount must be empty or a positive amount.",
+            "orderAmountLimitInvalid": "The minimum and maximum order amounts must be empty or positive.",
             "orderAmountLimitRange": "The minimum order amount must be lower than the maximum order amount.",
-            "orderAmountLimitRangeSalesChannel": "The minimum order amount must be lower than the maximum order amount. This change would make the range invalid for a sales channel that overrides one of these amounts."
+            "orderAmountLimitRangeSalesChannel": "The minimum order amount must be lower than the maximum order amount. This change would make the range invalid for a Sales Channel that overrides one of these amounts."
         },
         "expressButtonPreview": {
             "unavailable": "The preview could not be loaded."

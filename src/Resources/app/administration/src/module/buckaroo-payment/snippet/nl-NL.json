@@ -1,123 +1,110 @@
 {
     "buckaroo-payment": {
-        "fee": "Buckaroo Betaaltoeslag",
-        "order": {
-            "refundDescription": "Refund voor bestelling #orderNumber"
-        },
+        "fee": "Buckaroo-betaaltoeslag",
         "general": {
             "title": "Buckaroo",
-            "description": "Buckaroo Payment"
+            "description": "Buckaroo-betalingen"
         },
         "settingsForm": {
-            "save": "Opslaan",
-            "titleSuccess": "Succes",
-            "titleError": "Foutmelding"
+            "titleSuccess": "Gelukt",
+            "titleError": "Fout"
         },
-        "supportModal": {
-            "menuButton": "Version & Support",
-            "title": "Versie & Support",
-            "support": {
-                "description": "Zorg dat je je store key bij de hand hebt voordat je contact opneemt met de technische support van Buckaroo",
-                "label1": "Buckaroo Plaza:",
-                "label2": "Telefoonnummer:",
-                "label3": "E-mail:",
-                "label4": "Website:",
-                "your_version": "Je PHP-versie:",
-                "version": "Versie compatibiliteit",
-                "information": "Informatie"
-            }
-        },
+        "saveError": "De wijzigingen konden niet worden opgeslagen. Probeer het opnieuw.",
         "tabs": {
-            "title": "Buckaroo Payment",
-            "overview": "Overzicht"
+            "title": "Buckaroo-betaling"
         },
         "paymentDetail": {
-            "yourLink": "Je Paylink",
-            "paylinkButton": "Creëer Paylink",
-            "paylinkDescription": "Creëer Paylink voor order",
+            "yourLink": "Je Paylink:",
+            "paylinkButton": "Paylink aanmaken",
+            "paylinkDescription": "Maak een Paylink aan voor deze bestelling.",
             "paylinkTitle": "Paylink",
             "refundTitle": "Terugbetaling",
             "transactionsTitle": "Transacties",
-            "amountTitle": "Hoeveelheid",
-            "amountTotalTitle": "Algemeen totaal (grand total)",
-            "amountRefundTotalTitle": "Terugbetaling Algemeen totaal (grand total)",
-            "amountCustomRefundTitle": "Aangepast bedrag terugbetalen",
-            "buttonTitle": "Terugbetaling",
-            "successTitle": "Success",
-            "successMessage": "Buckaroo terugbetaling succesvol",
-            "errorTitle": "Foutmelding",
-            "payTitle": "Betaling vastleggen (Capture)",
-            "payDescription": "Factuur voor bestelling vastleggen (Capture) en aanmaken",
-            "payButton": "Betaling vastleggen (Capture)",
+            "amountTotalTitle": "Totaalbedrag",
+            "amountRefundTotalTitle": "Totaal terug te betalen",
+            "amountCustomRefundTitle": "Ander bedrag terugbetalen",
+            "buttonTitle": "Terugbetalen",
+            "payTitle": "Betaling vastleggen",
+            "payDescription": "Leg de betaling vast en maak de factuur voor deze bestelling aan.",
+            "payButton": "Betaling vastleggen",
             "klarnaMorTitle": "Klarna (MoR)",
-            "klarnaMorDescription": "Beheer de Klarna reservering voor deze bestelling.",
+            "klarnaMorDescription": "Beheer de Klarna-reservering voor deze bestelling.",
             "klarnaMorCancel": "Reservering annuleren",
             "klarnaMorCancelButton": "Reservering annuleren",
             "klarnaMorUpdate": "Reservering bijwerken",
             "klarnaMorUpdateButton": "Reservering bijwerken",
             "klarnaMorExtend": "Reservering verlengen",
             "klarnaMorExtendButton": "Reservering verlengen",
-            "klarnaMorShipping": "Verzendinfo toevoegen",
-            "klarnaMorShippingButton": "Verzendinfo toevoegen"
+            "klarnaMorShipping": "Verzendinformatie toevoegen",
+            "klarnaMorShippingButton": "Verzendinformatie toevoegen"
         },
         "orderItems": {
             "title": "Artikelen om terug te betalen",
             "types": {
-                "id": "id",
-                "name": "Titel",
-                "quantity": "Aantal om terug te betalen",
+                "name": "Product",
+                "quantity": "Aantal terug te betalen",
                 "totalAmount": "Subtotaal"
             }
         },
-        "transactionsToRefund": {
-            "title": "Terugbetaling Totaal"
-        },
         "transactionHistory": {
             "types": {
-                "id": "id",
                 "created_at": "Datum/tijd",
                 "total": "Totaal",
                 "shipping_costs": "Verzendkosten",
-                "total_excluding_vat": "Totaal exclusief BTW",
-                "total_including_vat": "Totaal inclusief BTW",
-                "vat": "BTW",
-                "transaction_key": "Transactie key",
+                "total_excluding_vat": "Totaal exclusief btw",
+                "vat": "Btw",
+                "transaction_key": "Transactiesleutel",
                 "transaction_method": "Betaalmethode",
                 "statuscode": "Status"
-            }
+            },
+            "methods": {
+                "transfer": "Overboeking",
+                "sepaDirectDebit": "SEPA-incasso",
+                "creditcard": "Credit- of debitcard",
+                "giftcard": "Cadeaukaart"
+            },
+            "vatRate": "plus {rate}% btw"
         },
-        "messageNotValid": "Dit veld is niet geldig.",
-        "messageNotBlank": "Dit veld mag niet leeg zijn.",
         "button": {
-            "labelTestApi": "Test gegevens"
+            "labelTestApi": "Verbinding testen"
         },
         "afterpay": {
-            "setup": "Belastingkoppeling instellen voor Riverty old ",
-            "hightTaxes": "Hoge BTW-heffingen",
-            "middleTaxes": "Middelmatige BTW-belastingen",
-            "lowTaxes": "Lage BTW-heffingen",
-            "zeroTaxes": "Nul VAT",
-            "noTaxes": "Geen BTW"
+            "setup": "Btw-koppeling instellen voor de Riverty-legacykoppeling",
+            "hightTaxes": "Hoog btw-tarief",
+            "middleTaxes": "Middelste btw-tarief",
+            "lowTaxes": "Laag btw-tarief",
+            "zeroTaxes": "0% btw",
+            "noTaxes": "Geen btw"
         },
-        "paymentInTestMode": "De betaling voor deze bestelling is in testmodus uitgevoerd",
+        "paymentInTestMode": "Deze bestelling is in testmodus betaald.",
         "refund": {
-            "not_supported": "Terugbetaling wordt niet ondersteund",
-            "already_refunded": "Deze bestelling is al terugbetaald",
-            "refunded_amount": "Buckaroo terugbetaling succesvol"
+            "not_supported": "Terugbetalen is niet mogelijk voor deze bestelling.",
+            "already_refunded": "Deze bestelling is al terugbetaald.",
+            "refunded_amount": "Buckaroo heeft {amount} terugbetaald.",
+            "invalid_amount": "Deze bestelling heeft geen bedrag om terug te betalen.",
+            "missing_transaction_key": "Deze bestelling heeft geen Buckaroo-transactie om terug te betalen.",
+            "no_payment_transaction": "Er is geen betaling om terug te betalen voor deze bestelling.",
+            "giftcard_partial_not_allowed": "Cadeaukaartbetalingen kun je niet gedeeltelijk terugbetalen. Betaal het volledige bedrag van {amount} terug."
+        },
+        "klarna_mor": {
+            "unknown_action": "Deze Klarna-actie wordt niet ondersteund.",
+            "missing_data_request_key": "Er is geen Klarna-reservering gevonden voor deze bestelling.",
+            "reservation_cancelled": "De Klarna-reservering is geannuleerd.",
+            "reservation_updated": "De Klarna-reservering is bijgewerkt.",
+            "reservation_extended": "De Klarna-reservering is verlengd.",
+            "shipping_info_added": "De verzendinformatie is naar Klarna gestuurd."
         },
         "test_api": {
-            "connection_ready": "Verbinding gereed",
+            "connection_ready": "Verbinding geslaagd",
             "connection_failed": "Verbinding mislukt"
         },
         "paylink": {
-            "invalid_amount": "Het bedrag is niet geldig",
+            "invalid_amount": "Het bedrag is niet geldig.",
             "pay_link": "Je Paylink:"
-
         },
-        "missing_order_id": "Ontbrekende bestelling orderId",
-        "missing_transaction": "Order transactie niet gevonden",
-        "general_request_error": "Er is helaas een fout opgetreden bij het verwerken van je aanvraag. Probeer het opnieuw.",
-        "in3LogoLabel":"Betaalmethode Logo:",
+        "missing_order_id": "Er is geen bestelling opgegeven.",
+        "missing_transaction": "De transactie van de bestelling is niet gevonden.",
+        "general_request_error": "Er is een fout opgetreden bij het verwerken van je verzoek. Probeer het opnieuw.",
         "configure-payment": "Betaalmethode configureren",
         "configure-link": "Configureren",
         "payment-methods": "Betaalmethoden",
@@ -127,7 +114,7 @@
             "test": "Test",
             "off": "Uit",
             "toggleLabel": "Status van {name}",
-            "configureLabel": "Configureren: {name}",
+            "configureLabel": "{name} configureren",
             "testUnavailable": "De testmodus volgt de instelling van {parent}.",
             "availability": {
                 "title": "Niet zichtbaar bij afrekenen",
@@ -143,11 +130,12 @@
             }
         },
         "paymentSettings": {
+            "cardTitleFallback": "Configuratie",
             "statusLabel": "{method} inschakelen",
-            "statusHelp": "Live accepteert echte betalingen. Test gebruikt de testomgeving van Buckaroo, er wordt geen echt geld afgeschreven. Uit verbergt deze betaalmethode bij het afrekenen.",
-            "orderAmountLimitInvalid": "Het minimale en maximale orderbedrag moeten leeg zijn of een positief bedrag.",
-            "orderAmountLimitRange": "Het minimale orderbedrag moet lager zijn dan het maximale orderbedrag.",
-            "orderAmountLimitRangeSalesChannel": "Het minimale orderbedrag moet lager zijn dan het maximale orderbedrag. Door deze wijziging wordt het bereik ongeldig voor een verkoopkanaal dat een van deze bedragen overschrijft."
+            "statusHelp": "Live accepteert echte betalingen. Test gebruikt de testomgeving van Buckaroo, dus er wordt geen echt geld afgeschreven. Uit verbergt deze betaalmethode bij het afrekenen.",
+            "orderAmountLimitInvalid": "Het minimale en maximale bestelbedrag moeten leeg zijn of een positief bedrag.",
+            "orderAmountLimitRange": "Het minimale bestelbedrag moet lager zijn dan het maximale bestelbedrag.",
+            "orderAmountLimitRangeSalesChannel": "Het minimale bestelbedrag moet lager zijn dan het maximale bestelbedrag. Door deze wijziging zou het bereik ongeldig worden voor een verkoopkanaal dat een van deze bedragen overschrijft."
         },
         "expressButtonPreview": {
             "unavailable": "Het voorbeeld kon niet worden geladen."

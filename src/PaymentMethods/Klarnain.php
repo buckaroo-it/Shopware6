@@ -80,6 +80,14 @@ class Klarnain extends AbstractPayment
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
             ],
+            'nl-NL' => [
+                'name'        => $this->getName(),
+                'description' => 'Betalen met Klarna Slice it',
+            ],
+            'fr-FR' => [
+                'name'        => $this->getName(),
+                'description' => 'Payer avec Klarna Slice it',
+            ],
         ];
     }
 

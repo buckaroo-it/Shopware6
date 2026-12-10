@@ -117,10 +117,10 @@ class RefundService
                     isset($item['transaction_method']) &&
                     $item['transaction_method'] !== 'fashioncheque'
                 ) {
-                    $requiredAmount = sprintf(" %s %s", (float)$item['amount'], $this->getCurrencyIso($order));
                     $responses[] = [
                         'status' => false,
-                        'message' => "Cannot partial refund giftcard, minimum required amount is {$requiredAmount}"
+                        'message' => $this->translator->trans("buckaroo-payment.refund.giftcard_partial_not_allowed"),
+                        'amount' => sprintf("%s %s", (float)$item['amount'], $this->getCurrencyIso($order))
                     ];
                     continue;
                 }
@@ -459,7 +459,7 @@ class RefundService
         if ($order->getAmountTotal() <= 0) {
             return [
                 'status' => false,
-                'message' => $this->translator->trans("buckaroo-payment.capture.invalid_amount")
+                'message' => $this->translator->trans("buckaroo-payment.refund.invalid_amount")
             ];
         }
 
@@ -490,7 +490,7 @@ class RefundService
         if (!isset($customFields['originalTransactionKey'])) {
             return [
                 'status' => false,
-                'message' => $this->translator->trans("buckaroo-payment.general_error")
+                'message' => $this->translator->trans("buckaroo-payment.refund.missing_transaction_key")
             ];
         }
         return null;

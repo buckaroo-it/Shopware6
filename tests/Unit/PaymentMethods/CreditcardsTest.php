@@ -40,7 +40,7 @@ class CreditcardsTest extends TestCase
 
     public function testGetDescriptionReturnsCorrectText(): void
     {
-        $this->assertSame('Pay with Credit or debit card', $this->payment->getDescription());
+        $this->assertSame('Pay by credit or debit card', $this->payment->getDescription());
     }
 
     public function testGetPaymentHandlerReturnsCorrectHandler(): void

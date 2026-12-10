@@ -83,8 +83,8 @@ class Wero extends AbstractPayment
                 'description' => $this->getDescription(),
             ],
             'nl-NL' => [
-                'name'        => 'Betalen met Wero',
-                'description' => $this->getDescription(),
+                'name'        => $this->getName(),
+                'description' => 'Betalen met Wero',
             ],
             'fr-FR' => [
                 'name'        => $this->getName(),

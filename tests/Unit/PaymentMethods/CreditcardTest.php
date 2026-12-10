@@ -60,7 +60,7 @@ class CreditcardTest extends TestCase
         $result = $this->creditcard->getName();
 
         // Assert
-        $this->assertSame('Credit and debit card', $result);
+        $this->assertSame('Credit and debit cards', $result);
     }
 
     /**
@@ -72,7 +72,7 @@ class CreditcardTest extends TestCase
         $result = $this->creditcard->getDescription();
 
         // Assert
-        $this->assertSame('Pay with Credit or debit card', $result);
+        $this->assertSame('Pay by credit or debit card', $result);
     }
 
     /**
@@ -123,8 +123,8 @@ class CreditcardTest extends TestCase
         $result = $this->creditcard->getTranslations();
 
         // Assert
-        $this->assertSame('Credit and debit card', $result['de-DE']['name']);
-        $this->assertSame('Bezahlen mit Buckaroo-Kartenzahlung', $result['de-DE']['description']);
+        $this->assertSame('Kredit- und Debitkarten', $result['de-DE']['name']);
+        $this->assertSame('Bezahlen mit Kredit- oder Debitkarte', $result['de-DE']['description']);
     }
 
     /**
@@ -136,8 +136,8 @@ class CreditcardTest extends TestCase
         $result = $this->creditcard->getTranslations();
 
         // Assert
-        $this->assertSame('Credit and debit card', $result['en-GB']['name']);
-        $this->assertSame('Pay with Credit or debit card', $result['en-GB']['description']);
+        $this->assertSame('Credit and debit cards', $result['en-GB']['name']);
+        $this->assertSame('Pay by credit or debit card', $result['en-GB']['description']);
     }
 
     /**

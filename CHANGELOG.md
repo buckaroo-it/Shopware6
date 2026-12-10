@@ -535,6 +535,7 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 - BTI-1989 Google Pay express button settings: choose the colour (Black or White) and text of the button, with a live preview in the plugin settings. The button text is shown in the language of the storefront, also in the preview. The defaults keep the button as it was (Black, "Buy with"); the former "Default" colour is converted to Black, which looks the same.
 - BTI-1990 PayPal Express button settings: choose the colour, shape and text of the button, with a live preview in the plugin settings.
 - BTI-2223 The Live/Test/Off switch on the payment method cards in the plugin settings is now centered, with a "Configure" link below it instead of a settings icon next to it. In French, "Off" is now "Inactif".
+- BTI-2262 Reviewed and improved all plugin texts in English, Dutch, German and French: the checkout, the PayPerEmail pages, the plugin settings, the Buckaroo Payment tab of orders and the payment method names and descriptions. Missing translations were added and the Dutch checkout texts now use "je" instead of "u". Texts that were only shown in English are now translated, such as the credit card and Bancontact card fields, the express checkout error messages, the shipping, payment fee and VAT lines in the refund list and the messages after a refund, capture, paylink or Klarna action. The payment fee next to a payment method in the checkout is now formatted like the shop's other prices, and the Buckaroo Payment tab of orders shows payment method names instead of Buckaroo's codes. Unused texts were removed.
 
 ## Fixed
 
@@ -548,3 +549,4 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 ## Removed
 
 - BTI-2010 Removed the payment method Payconiq (discontinued). On update, Payconiq is deactivated and removed from all sales channels, and its settings are deleted. Existing Payconiq orders stay available in the Administration.
+- BTI-2262 Removed the unused storefront templates `storefront/buckaroo/payment_methods.html.twig` and `storefront/page/finalize.html.twig`. Themes or plugins that extend or include them need to be updated.

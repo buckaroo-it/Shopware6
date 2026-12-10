@@ -159,7 +159,6 @@ class BancontactHostedFieldsConfigTest extends TestCase
     public static function checkoutTemplateProvider(): array
     {
         return [
-            'payment methods' => ['src/Resources/views/storefront/buckaroo/payment_methods.html.twig'],
             'payment method' => ['src/Resources/views/storefront/component/payment/payment-method.html.twig'],
         ];
     }

@@ -32,6 +32,14 @@ class KlarnaMorService
      * Maps human-readable Klarna MoR action names to the PHP method names
      * on the Buckaroo SDK's Klarna payment method class.
      */
+    /** Admin snippet key of the success message per action */
+    private const SUCCESS_MESSAGE_MAP = [
+        self::ACTION_CANCEL_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_cancelled',
+        self::ACTION_UPDATE_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_updated',
+        self::ACTION_EXTEND_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_extended',
+        self::ACTION_ADD_SHIPPING_INFO  => 'buckaroo-payment.klarna_mor.shipping_info_added',
+    ];
+
     private const SDK_METHOD_MAP = [
         self::ACTION_CANCEL_RESERVATION => 'cancelReserve',
         self::ACTION_UPDATE_RESERVATION => 'updateReserve',
@@ -80,7 +88,7 @@ class KlarnaMorService
         if (!in_array($action, self::ALLOWED_ACTIONS, true)) {
             return [
                 'status'  => false,
-                'message' => sprintf('Unknown Klarna MoR action: %s', $action),
+                'message' => $this->translator->trans('buckaroo-payment.klarna_mor.unknown_action'),
             ];
         }
 
@@ -93,7 +101,7 @@ class KlarnaMorService
         if (empty($dataRequestKey)) {
             return [
                 'status'  => false,
-                'message' => $this->translator->trans('buckaroo.klarna.missing_data_request_key'),
+                'message' => $this->translator->trans('buckaroo-payment.klarna_mor.missing_data_request_key'),
             ];
         }
 
@@ -114,11 +122,7 @@ class KlarnaMorService
         if ($response->isSuccess()) {
             return [
                 'status'  => true,
-                'message' => sprintf(
-                    'Klarna %s completed successfully for order %s.',
-                    $action,
-                    $order->getOrderNumber()
-                ),
+                'message' => $this->translator->trans(self::SUCCESS_MESSAGE_MAP[$action]),
             ];
         }
 

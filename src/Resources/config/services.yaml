@@ -373,7 +373,7 @@ services:
     Buckaroo\Shopware6\Subscribers\CheckoutConfirmTemplateSubscriber:
         tags:
             - kernel.event_subscriber
-        arguments: ['@sales_channel.payment_method.repository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\UrlService', '@translator', '@Buckaroo\Shopware6\Service\PayByBankService', '@Buckaroo\Shopware6\Service\In3LogoService', '@Buckaroo\Shopware6\Service\IdealIssuerService', '@Buckaroo\Shopware6\Service\PayPalExpressCredentialsService', '@Buckaroo\Shopware6\Service\PaymentAmountLimitService', '@Buckaroo\Shopware6\Service\PaymentMethodRuleService']
+        arguments: ['@sales_channel.payment_method.repository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\UrlService', '@translator', '@Buckaroo\Shopware6\Service\PayByBankService', '@Buckaroo\Shopware6\Service\In3LogoService', '@Buckaroo\Shopware6\Service\IdealIssuerService', '@Buckaroo\Shopware6\Service\PayPalExpressCredentialsService', '@Buckaroo\Shopware6\Service\PaymentAmountLimitService', '@Buckaroo\Shopware6\Service\PaymentMethodRuleService', '@Shopware\Core\System\Currency\CurrencyFormatter']
     Buckaroo\Shopware6\Storefront\Controller\BuckarooTokenController:
         public: true
         arguments: ['@http_client', '@logger', '@Shopware\Core\System\SystemConfig\SystemConfigService']

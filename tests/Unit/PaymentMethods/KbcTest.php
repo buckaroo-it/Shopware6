@@ -35,7 +35,7 @@ class KbcTest extends TestCase
 
     public function testGetNameReturnsCorrectName(): void
     {
-        $this->assertSame('Kbc', $this->payment->getName());
+        $this->assertSame('KBC', $this->payment->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void

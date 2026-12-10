@@ -39,19 +39,27 @@
         "copyright": "(c) by Buckaroo",
         "label": {
             "de-DE": "Buckaroo Payments",
-            "en-GB": "Buckaroo Payments"
+            "en-GB": "Buckaroo Payments",
+            "nl-NL": "Buckaroo Payments",
+            "fr-FR": "Buckaroo Payments"
         },
         "description": {
             "de-DE": "Das offizielle Buckaroo Zahlungs-Plugin für Shopware 6. Akzeptieren Sie eine Vielzahl lokaler und internationaler Zahlungsarten und erstatten Sie direkt in der Administration.",
-            "en-GB": "The official Buckaroo payment plugin for Shopware 6. Accept a wide range of local and international payment methods and issue refunds directly from the Administration."
+            "en-GB": "The official Buckaroo payment plugin for Shopware 6. Accept a wide range of local and international payment methods and issue refunds directly from the Administration.",
+            "nl-NL": "De officiële Buckaroo-betaalplugin voor Shopware 6. Accepteer een breed scala aan lokale en internationale betaalmethoden en betaal bestellingen direct vanuit Shopware terug.",
+            "fr-FR": "Le plugin de paiement officiel de Buckaroo pour Shopware 6. Acceptez un large choix de moyens de paiement locaux et internationaux et remboursez vos commandes directement depuis Shopware."
         },
         "manufacturerLink": {
             "de-DE": "https://store.shopware.com/de/extension-partners/buckaroo",
-            "en-GB": "https://store.shopware.com/en/extension-partners/buckaroo"
+            "en-GB": "https://store.shopware.com/en/extension-partners/buckaroo",
+            "nl-NL": "https://store.shopware.com/en/extension-partners/buckaroo",
+            "fr-FR": "https://store.shopware.com/en/extension-partners/buckaroo"
         },
         "supportLink": {
             "de-DE": "https://docs.buckaroo.io/docs/contact-us",
-            "en-GB": "https://docs.buckaroo.io/docs/contact-us"
+            "en-GB": "https://docs.buckaroo.io/docs/contact-us",
+            "nl-NL": "https://docs.buckaroo.io/docs/contact-us",
+            "fr-FR": "https://docs.buckaroo.io/docs/contact-us"
         }
     },
     "require-dev": {

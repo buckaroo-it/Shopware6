@@ -1,5 +1,7 @@
 import template from './buckaroo-payment-detail.html.twig';
 import './buckaroo-payment-detail.scss';
+import { getTransactionMethodName } from '../../../../utils/transaction-method';
+import { getAdminLocale } from '../../../../utils/admin-locale';
 
 const { Component, Context } = Shopware;
 const Criteria = Shopware.Data.Criteria;
@@ -126,6 +128,32 @@ Component.register('buckaroo-payment-detail', {
     },
 
     methods: {
+        transactionMethodName(code) {
+            return getTransactionMethodName(code, (key) => this.$t(key));
+        },
+
+        orderItemName(item) {
+            const keys = {
+                shipping: 'buckaroo-payment.transactionHistory.types.shipping_costs',
+                buckarooFee: 'buckaroo-payment.fee',
+                vat: 'buckaroo-payment.transactionHistory.types.vat',
+            };
+
+            return keys[item.id] ? this.$t(keys[item.id]) : item.name;
+        },
+
+        formatVatRates(rates) {
+            if (!Array.isArray(rates) || rates.length === 0) {
+                return '';
+            }
+
+            const numberFormat = new Intl.NumberFormat(getAdminLocale(this.$i18n), { maximumFractionDigits: 2 });
+
+            return rates
+                .map((rate) => this.$t('buckaroo-payment.transactionHistory.vatRate', { rate: numberFormat.format(rate) }))
+                .join(' / ');
+        },
+
         recalculateOrderItems() {
             this.buckaroo_refund_amount = 0;
             for (const key in this.orderItems) {
@@ -253,7 +281,7 @@ Component.register('buckaroo-payment-detail', {
                                 total: element.total,
                                 total_excluding_vat: element.total_excluding_vat,
                                 shipping_costs: element.shipping_costs,
-                                vat: element.vat,
+                                vat_rates: element.vat_rates,
                                 transaction_method: element.transaction_method,
                                 logo: element.transaction_method ? element.logo : null,
                                 created_at: element.created_at,
@@ -282,15 +310,16 @@ Component.register('buckaroo-payment-detail', {
             this.BuckarooPaymentService.refundPayment(transaction, this.transactionsToRefund, this.orderItems, this.getCustomRefundAmount())
                 .then((response) => {
                     for (const key in response) {
+                        const params = { amount: String(response[key].amount || '').trim() };
                         if (response[key].status) {
                             this.createNotificationSuccess({
                                 title: this.$tc('buckaroo-payment.settingsForm.titleSuccess'),
-                                message: this.$tc(response[key].message) + response[key].amount
+                                message: this.translateResponseMessage(response[key].message, params)
                             });
                         } else {
                             this.createNotificationError({
                                 title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                                message: this.$tc(response[key].message)
+                                message: this.translateResponseMessage(response[key].message, params)
                             });
                         }
                     }
@@ -300,9 +329,7 @@ Component.register('buckaroo-payment-detail', {
                 .catch((errorResponse) => {
                     this.createNotificationError({
                         title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                        message: errorResponse.response && errorResponse.response.data
-                            ? errorResponse.response.data.message
-                            : 'An error occurred'
+                        message: this.getErrorResponseMessage(errorResponse)
                     });
                     this.isRefundPossible = true;
                 });
@@ -313,7 +340,7 @@ Component.register('buckaroo-payment-detail', {
             this.BuckarooPaymentService.createPaylink(transaction, this.transactionsToRefund, this.orderItems)
                 .then((response) => {
                     if (response.status) {
-                        this.paylinkMessage = this.$tc(response.message) + response.paylinkhref;
+                        this.paylinkMessage = `${this.translateResponseMessage(response.message)}${response.paylinkhref}`;
                         this.paylink = response.paylink;
                         this.createNotificationSuccess({
                             title: this.$tc('buckaroo-payment.settingsForm.titleSuccess'),
@@ -322,7 +349,7 @@ Component.register('buckaroo-payment-detail', {
                     } else {
                         this.createNotificationError({
                             title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                            message: this.$tc(response.message)
+                            message: this.translateResponseMessage(response.message)
                         });
                     }
                     this.isPaylinkAvailable = true;
@@ -330,9 +357,7 @@ Component.register('buckaroo-payment-detail', {
                 .catch((errorResponse) => {
                     this.createNotificationError({
                         title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                        message: errorResponse.response && errorResponse.response.data
-                            ? errorResponse.response.data.message
-                            : 'An error occurred'
+                        message: this.getErrorResponseMessage(errorResponse)
                     });
                     this.isPaylinkAvailable = true;
                 });
@@ -340,6 +365,21 @@ Component.register('buckaroo-payment-detail', {
 
         getConfigValue(field) {
             return this.config[`BuckarooPayments.config.${field}`];
+        },
+
+        /** Translates an admin snippet key; any other message is shown as it is. */
+        translateResponseMessage(message, params = {}) {
+            if (typeof message !== 'string' || message.trim() === '') {
+                return this.$t('buckaroo-payment.general_request_error');
+            }
+            if (message.startsWith('buckaroo-payment.')) {
+                return this.$t(message, params);
+            }
+            return message;
+        },
+
+        getErrorResponseMessage(errorResponse) {
+            return this.translateResponseMessage(errorResponse?.response?.data?.message);
         },
 
         captureOrder(transaction) {
@@ -350,12 +390,12 @@ Component.register('buckaroo-payment-detail', {
                     if (response && response.status) {
                         this.createNotificationSuccess({
                             title: this.$tc('buckaroo-payment.settingsForm.titleSuccess'),
-                            message: response.message
+                            message: this.translateResponseMessage(response.message)
                         });
                     } else {
                         this.createNotificationError({
                             title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                            message: response && response.message ? response.message : 'An error occurred'
+                            message: this.translateResponseMessage(response && response.message)
                         });
                     }
                     this.isLoading = false;
@@ -365,9 +405,7 @@ Component.register('buckaroo-payment-detail', {
                 .catch((errorResponse) => {
                     this.createNotificationError({
                         title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                        message: errorResponse.response && errorResponse.response.data
-                            ? errorResponse.response.data.message
-                            : 'An error occurred'
+                        message: this.getErrorResponseMessage(errorResponse)
                     });
                     this.isLoading = false;
                     this.isCapturePossible = true;
@@ -381,12 +419,12 @@ Component.register('buckaroo-payment-detail', {
                     if (response.status) {
                         this.createNotificationSuccess({
                             title: this.$tc('buckaroo-payment.settingsForm.titleSuccess'),
-                            message: response.message
+                            message: this.translateResponseMessage(response.message)
                         });
                     } else {
                         this.createNotificationError({
                             title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                            message: response.message
+                            message: this.translateResponseMessage(response.message)
                         });
                     }
                     this.isLoading = false;
@@ -395,9 +433,7 @@ Component.register('buckaroo-payment-detail', {
                 .catch((errorResponse) => {
                     this.createNotificationError({
                         title: this.$tc('buckaroo-payment.settingsForm.titleError'),
-                        message: errorResponse.response && errorResponse.response.data
-                            ? errorResponse.response.data.message
-                            : 'An error occurred'
+                        message: this.getErrorResponseMessage(errorResponse)
                     });
                     this.isLoading = false;
                 });

@@ -41,7 +41,7 @@ class Creditcards extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Credit or debit card';
+        return 'Pay by credit or debit card';
     }
 
     /**
@@ -75,12 +75,20 @@ class Creditcards extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name'        => $this->getName(),
-                'description' => 'Kartenzahlung',
+                'name'        => 'Kredit- und Debitkarte',
+                'description' => 'Bezahlen mit Kredit- oder Debitkarte',
             ],
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => 'Credit- en debitcard',
+                'description' => 'Betalen met credit- of debitcard',
+            ],
+            'fr-FR' => [
+                'name'        => 'Carte de crédit et de débit',
+                'description' => 'Payer par carte de crédit ou de débit',
             ],
         ];
     }

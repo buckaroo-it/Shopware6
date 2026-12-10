@@ -31,7 +31,7 @@ class Creditcard extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Credit and debit card';
+        return 'Credit and debit cards';
     }
 
     /**
@@ -41,7 +41,7 @@ class Creditcard extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Credit or debit card';
+        return 'Pay by credit or debit card';
     }
 
     /**
@@ -74,12 +74,20 @@ class Creditcard extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name'        => $this->getName(),
-                'description' => 'Bezahlen mit Buckaroo-Kartenzahlung',
+                'name'        => 'Kredit- und Debitkarten',
+                'description' => 'Bezahlen mit Kredit- oder Debitkarte',
             ],
             'en-GB' => [
                 'name'        => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name'        => 'Credit- en debitcards',
+                'description' => 'Betalen met credit- of debitcard',
+            ],
+            'fr-FR' => [
+                'name'        => 'Cartes de crédit et de débit',
+                'description' => 'Payer par carte de crédit ou de débit',
             ],
         ];
     }
