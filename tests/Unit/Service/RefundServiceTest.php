@@ -7,6 +7,7 @@ namespace Buckaroo\Shopware6\Tests\Unit\Service;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Buckaroo\Shopware6\Service\RefundService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
 use Buckaroo\Shopware6\Service\SettingsService;
@@ -55,6 +56,9 @@ class RefundServiceTest extends TestCase
     /** @var FormatRequestParamService&MockObject */
     private FormatRequestParamService $formatRequestParamService;
 
+    /** @var RefundPushService&MockObject */
+    private RefundPushService $refundPushService;
+
     /** @var object Context mock */
     private $context;
 
@@ -68,6 +72,7 @@ class RefundServiceTest extends TestCase
         $this->translator = $this->createMock(TranslatorInterface::class);
         $this->clientService = $this->createMock(ClientService::class);
         $this->formatRequestParamService = $this->createMock(FormatRequestParamService::class);
+        $this->refundPushService = $this->createMock(RefundPushService::class);
         // Mock Context - bootstrap handles PHP 8.2 compatibility
         $this->context = $this->createMock(\Shopware\Core\Framework\Context::class);
 
@@ -79,7 +84,8 @@ class RefundServiceTest extends TestCase
             $this->stateTransitionService,
             $this->translator,
             $this->clientService,
-            $this->formatRequestParamService
+            $this->formatRequestParamService,
+            $this->refundPushService
         );
     }
 
@@ -411,6 +417,40 @@ class RefundServiceTest extends TestCase
 
         // Assert
         $this->assertCount(1, $result);
+        $this->assertTrue($result[0]['status']);
+    }
+
+    /**
+     * The refund status is saved on the order transaction under the lock the refund pushes
+     * of the same payment use, so the save cannot undo a refunded total a push just wrote.
+     */
+    public function testSuccessfulRefundSavesItsStatusUnderTheRefundPushLock(): void
+    {
+        $request = new Request([], [
+            'orderItems' => [],
+            'customRefundAmount' => 50.00
+        ]);
+        $order = $this->createOrder(100.00);
+
+        $this->transactionService->method('isBuckarooPaymentMethod')->willReturn(true);
+        $this->transactionService->method('getCustomFields')->willReturn([
+            'serviceName' => 'ideal',
+            'canRefund' => 1,
+            'refunded' => 0,
+            'originalTransactionKey' => 'abc123'
+        ]);
+        $this->transactionService->expects($this->never())->method('saveTransactionData');
+
+        $this->refundPushService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with($this->isType('string'), $this->context, ['partial_refunded' => 1]);
+
+        $this->setupSuccessfulRefund($order, 50.00);
+
+        $result = $this->refundService->refundAll($request, $order, $this->context, [
+            ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+        ]);
+
         $this->assertTrue($result[0]['status']);
     }
 

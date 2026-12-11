@@ -12,11 +12,15 @@ use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\InvoiceService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository;
 use Buckaroo\Shopware6\Storefront\Controller\PushController;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -255,6 +259,72 @@ class PushControllerReplayTest extends TestCase
         );
     }
 
+    /**
+     * A successful refund push is booked through RefundPushService, which adds it to the
+     * refunded total while the order transaction is locked.
+     */
+    public function testRefundPushIsBookedThroughTheRefundPushService(): void
+    {
+        $refundPushService = $this->createMock(RefundPushService::class);
+        $refundPushService->expects($this->once())
+            ->method('registerRefund')
+            ->with(self::TRANSACTION_ID, 9.99, 19.99, $this->isInstanceOf(Context::class))
+            ->willReturn('refunded');
+
+        $response = $this->handlePush($this->refundPushData(), [
+            'processedPushService' => $this->processedPushService(true, 'KEY-123|190|V067|PROCESSING'),
+            'checkoutHelper' => $this->checkoutHelperFindingTheOrderOf(19.99),
+            'eventDispatcher' => $this->createMock(EventDispatcherInterface::class),
+            'refundPushService' => $refundPushService,
+        ]);
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.refundSuccessful'],
+            $this->decode($response)
+        );
+    }
+
+    public function testReplayedRefundPushIsNotBookedAgain(): void
+    {
+        $response = $this->handlePush($this->refundPushData(), [
+            'processedPushService' => $this->processedPushService(false, 'KEY-123|190|V067|PROCESSING'),
+        ]);
+
+        $this->assertAlreadyProcessed($response);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function refundPushData(): array
+    {
+        return $this->pushData([
+            'brq_transaction_type' => 'V067',
+            'brq_amount_credit' => '9.99',
+        ]);
+    }
+
+    /**
+     * @return CheckoutHelper&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function checkoutHelperFindingTheOrderOf(float $totalPrice)
+    {
+        $order = $this->order();
+        $order->setPrice(new CartPrice(
+            $totalPrice,
+            $totalPrice,
+            $totalPrice,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS
+        ));
+
+        $checkoutHelper = $this->createMock(CheckoutHelper::class);
+        $checkoutHelper->method('getOrderById')->willReturn($order);
+
+        return $checkoutHelper;
+    }
+
     private function assertAlreadyProcessed(JsonResponse $response): void
     {
         $this->assertSame(
@@ -323,6 +393,8 @@ class PushControllerReplayTest extends TestCase
         /** @var ProcessedPushService $processedPushService */
         $processedPushService = $services['processedPushService']
             ?? $this->untouchable(ProcessedPushService::class);
+        /** @var RefundPushService $refundPushService */
+        $refundPushService = $services['refundPushService'] ?? $this->untouchable(RefundPushService::class);
 
         $controller = new PushController(
             $signatureValidationService,
@@ -336,7 +408,8 @@ class PushControllerReplayTest extends TestCase
             $this->untouchable(OrderService::class),
             $this->untouchable(CustomerService::class),
             $processedPushService,
-            $this->untouchable(SalesChannelContextServiceInterface::class)
+            $this->untouchable(SalesChannelContextServiceInterface::class),
+            $refundPushService
         );
 
         $translator = $this->createMock(TranslatorInterface::class);

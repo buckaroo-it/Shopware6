@@ -36,6 +36,8 @@ class RefundService
 
     protected FormatRequestParamService $formatRequestParamService;
 
+    protected RefundPushService $refundPushService;
+
     public function __construct(
         BuckarooTransactionEntityRepository $buckarooTransactionEntityRepository,
         SettingsService $settingsService,
@@ -44,7 +46,8 @@ class RefundService
         StateTransitionService $stateTransitionService,
         TranslatorInterface $translator,
         ClientService $clientService,
-        FormatRequestParamService $formatRequestParamService
+        FormatRequestParamService $formatRequestParamService,
+        RefundPushService $refundPushService
     ) {
         $this->buckarooTransactionEntityRepository = $buckarooTransactionEntityRepository;
         $this->transactionService = $transactionService;
@@ -54,6 +57,7 @@ class RefundService
         $this->translator = $translator;
         $this->clientService = $clientService;
         $this->formatRequestParamService = $formatRequestParamService;
+        $this->refundPushService = $refundPushService;
     }
 
     public function refundAll(
@@ -258,7 +262,7 @@ class RefundService
         if ($response->isSuccess()) {
             $status      = ($amount < $order->getAmountTotal()) ? 'partial_refunded' : 'refunded';
             $this->stateTransitionService->transitionPaymentState($status, $transaction->getId(), $context);
-            $this->transactionService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
+            $this->refundPushService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
 
             // updating refunded items in transaction
             if (count($orderItems)) {
