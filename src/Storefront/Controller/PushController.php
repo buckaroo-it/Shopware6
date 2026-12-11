@@ -34,6 +34,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaI
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\UrlService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
@@ -139,6 +140,8 @@ class PushController extends StorefrontController
 
     private SalesChannelContextServiceInterface $salesChannelContextService;
 
+    private RefundPushService $refundPushService;
+
     public function __construct(
         SignatureValidationService $signatureValidationService,
         TransactionService $transactionService,
@@ -152,6 +155,7 @@ class PushController extends StorefrontController
         CustomerService $customerService,
         ProcessedPushService $processedPushService,
         SalesChannelContextServiceInterface $salesChannelContextService,
+        RefundPushService $refundPushService,
     ) {
         $this->signatureValidationService = $signatureValidationService;
         $this->transactionService         = $transactionService;
@@ -165,6 +169,7 @@ class PushController extends StorefrontController
         $this->customerService = $customerService;
         $this->processedPushService = $processedPushService;
         $this->salesChannelContextService = $salesChannelContextService;
+        $this->refundPushService = $refundPushService;
     }
 
     /**
@@ -427,46 +432,16 @@ class PushController extends StorefrontController
                 return $this->response('buckaroo.messages.paymentCancelled');
             }
 
-            $alreadyRefunded = 0.0;
-            if ($orderTransaction = $this->transactionService->getOrderTransactionById(
-                $context,
-                $orderTransactionId
-            )) {
-                $this->logger->info(__METHOD__ . "|21|");
-                $customFields = $orderTransaction->getCustomFields() ?? [];
-                if (!empty($customFields['alreadyRefunded']) && is_numeric($customFields['alreadyRefunded'])) {
-                    $this->logger->info(__METHOD__ . "|22|");
-                    $alreadyRefunded = (float) $customFields['alreadyRefunded'];
-                }
-            }
+            $this->logger->info(__METHOD__ . "|23|", [$brqAmountCredit, $totalPrice]);
 
-            $this->logger->info(
-                __METHOD__ . "|23|",
-                [
-                    $brqAmountCredit,
-                    $alreadyRefunded,
-                    $brqAmountCredit + $alreadyRefunded,
-                    $totalPrice
-                ]
+            $status = $this->refundPushService->registerRefund(
+                $orderTransactionId,
+                $brqAmountCredit,
+                $totalPrice,
+                $context
             );
-
-            $status = $this->checkoutHelper->areEqualAmounts($brqAmountCredit + $alreadyRefunded, $totalPrice)
-                ? 'refunded'
-                : 'partial_refunded';
 
             $this->logger->info(__METHOD__ . "|25|", [$status]);
-            $this->transactionService->saveTransactionData(
-                $orderTransactionId,
-                $context,
-                [$status => 1, 'alreadyRefunded' => $brqAmountCredit + $alreadyRefunded]
-            );
-
-            $this->stateTransitionService
-                ->transitionPaymentState(
-                    $status,
-                    $orderTransactionId,
-                    $context
-                );
 
             return $this->response('buckaroo.messages.refundSuccessful');
         }
