@@ -43,7 +43,7 @@ services:
     Buckaroo\Shopware6\Service\StateTransitionService:
         arguments: ['@Buckaroo\Shopware6\Service\TransactionService', '@Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler', '@state_machine_state.repository', '@Shopware\Core\System\StateMachine\StateMachineRegistry', '@Buckaroo\Shopware6\Helpers\Logger']
     Buckaroo\Shopware6\Service\RefundService:
-        arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@translator', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService']
+        arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@translator', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService', '@Buckaroo\Shopware6\Service\FormatRequestParamService']
     Buckaroo\Shopware6\Service\CancelPaymentService:
         arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService']
     Buckaroo\Shopware6\Service\CaptureService:
