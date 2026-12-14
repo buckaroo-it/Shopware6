@@ -136,6 +136,7 @@ class PaymentContextRestoreSubscriberTest extends TestCase
 
         $this->assertSame(self::TOKEN, $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
         $this->assertSame(self::TOKEN, $session->get(self::SALES_CHANNEL_KEY));
+        $this->assertSame(self::SALES_CHANNEL_ID, $session->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID));
     }
 
     public function testItTakesTheSalesChannelFromTheStoredContextOnFinalize(): void
@@ -152,6 +153,7 @@ class PaymentContextRestoreSubscriberTest extends TestCase
 
         $this->assertSame(self::TOKEN, $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
         $this->assertSame(self::TOKEN, $session->get(self::SALES_CHANNEL_KEY));
+        $this->assertSame(self::SALES_CHANNEL_ID, $session->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID));
     }
 
     public function testItSkipsTheSalesChannelKeyWhenTheStoredContextIsUnknown(): void
@@ -165,6 +167,7 @@ class PaymentContextRestoreSubscriberTest extends TestCase
 
         $this->assertSame(self::TOKEN, $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
         $this->assertFalse($session->has(self::SALES_CHANNEL_KEY));
+        $this->assertFalse($session->has(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID));
     }
 
     public function testItOnlyStoresTheDefaultKeyWhenCustomersAreNotBoundToTheSalesChannel(): void
@@ -179,6 +182,7 @@ class PaymentContextRestoreSubscriberTest extends TestCase
 
         $this->assertSame(self::TOKEN, $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
         $this->assertFalse($session->has(self::SALES_CHANNEL_KEY));
+        $this->assertFalse($session->has(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID));
     }
 
     public function testItDoesNothingWithoutTheCookie(): void
