@@ -53,4 +53,4 @@ jobs:
       # Prettier/PHP-CS-Fixer formatting checks that shopware-cli 0.21 enables
       # by default, as the plugin uses its own code style (phpcs).
       - name: Validate extension
-        run: shopware-cli extension validate --exclude-formatters ~/pkg/BuckarooPayments
+        run: shopware-cli extension validate ~/pkg/BuckarooPayments
