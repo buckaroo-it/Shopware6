@@ -5,6 +5,8 @@ const LOAD_TIMEOUT = 15000;
  *
  * The script is added once. A load that failed adds it again on the next call; one that timed out
  * may still load, so the next call waits for the same script instead of adding it a second time.
+ * If that script fails or loads after the timeout, the next call sees it: a failed script is added
+ * again, a loaded one is checked at once.
  *
  * @param {string} name for error messages
  * @param {string|function(): string} url
@@ -21,6 +23,9 @@ export default function createScriptLoader(name, url, isLoaded, api, whenReady =
     // The script as added by the preview; kept while it may still load
     let script = null;
 
+    // Whether the kept script loaded after its last call had timed out
+    let loadedLate = false;
+
     return function load() {
         if (isLoaded()) {
             return Promise.resolve();
@@ -31,6 +36,7 @@ export default function createScriptLoader(name, url, isLoaded, api, whenReady =
         }
 
         if (!script) {
+            loadedLate = false;
             script = document.createElement('script');
             script.src = typeof url === 'function' ? url() : url;
             script.async = true;
@@ -71,6 +77,10 @@ export default function createScriptLoader(name, url, isLoaded, api, whenReady =
                 if (failed) {
                     pending.remove();
                     script = null;
+                } else {
+                    // A script fires load or error only once: remember an outcome that comes
+                    // after the timeout, so the next call does not wait for it again
+                    watchLateOutcome(pending);
                 }
 
                 if (error) {
@@ -78,6 +88,11 @@ export default function createScriptLoader(name, url, isLoaded, api, whenReady =
                 } else {
                     resolve();
                 }
+            }
+
+            if (loadedLate) {
+                onLoad();
+                return;
             }
 
             pending.addEventListener('load', onLoad);
@@ -90,4 +105,23 @@ export default function createScriptLoader(name, url, isLoaded, api, whenReady =
 
         return loading;
     };
+
+    function watchLateOutcome(pending) {
+        const onLateLoad = () => {
+            pending.removeEventListener('error', onLateError);
+            if (script === pending) {
+                loadedLate = true;
+            }
+        };
+        const onLateError = () => {
+            pending.removeEventListener('load', onLateLoad);
+            pending.remove();
+            if (script === pending) {
+                script = null;
+            }
+        };
+
+        pending.addEventListener('load', onLateLoad, { once: true });
+        pending.addEventListener('error', onLateError, { once: true });
+    }
 }
