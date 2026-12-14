@@ -568,6 +568,10 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 - BTI-2294 Klarna Pay Later refunds from the Administration now send the captured order lines.
 - BTI-2296 Fixed refunds of payments made with more than one method (e.g. a gift card and iDEAL) not all being counted in the refunded amount.
 - Fixed refunds from the Administration being refused for orders with a discount or promotion.
+- Fixed error messages of refund, capture, pay link and Klarna actions in the Administration showing a translation key instead of a text.
+- Fixed the Submit button and Cancel link of the card and Bancontact payment forms not being translated.
+- Fixed the Capture button on the Buckaroo Payment tab missing when the Administration content language is not the system language.
+- The default title of PayPerEmail in the plugin settings is now "PayPerEmail" instead of "Belfius".
 
 ## Removed
 

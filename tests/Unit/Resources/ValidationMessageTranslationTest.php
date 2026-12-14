@@ -51,6 +51,33 @@ class ValidationMessageTranslationTest extends TestCase
         $this->assertNotEmpty($this->find($snippets, 'buckaroo-payment.general_request_error'));
     }
 
+    /**
+     * Error responses of the admin API controllers are shown as they are (or read by API clients),
+     * so every key they translate on the server must exist in the server translations.
+     *
+     * @dataProvider localeProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('localeProvider')]
+    public function testControllerErrorKeysAreTranslatedOnTheServer(string $locale): void
+    {
+        $messages = $this->readJson('/src/translations/messages.' . $locale . '.json');
+
+        $keys = [];
+        foreach ((array) glob(self::ROOT . '/src/Storefront/Controller/*Controller.php') as $file) {
+            preg_match_all(
+                '/->trans\(\s*[\'"](buckaroo-payment\.[\w.]+)[\'"]/',
+                (string) file_get_contents((string) $file),
+                $matches
+            );
+            $keys = array_merge($keys, $matches[1]);
+        }
+
+        $this->assertNotEmpty($keys);
+        foreach (array_unique($keys) as $key) {
+            $this->assertNotEmpty($this->find($messages, $key), $key . ' missing in messages.' . $locale . '.json');
+        }
+    }
+
     public function testServicesUseTheTranslatedKeys(): void
     {
         $capture = (string) file_get_contents(self::ROOT . '/src/Service/CaptureService.php');

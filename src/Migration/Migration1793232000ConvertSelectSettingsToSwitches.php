@@ -7,11 +7,12 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Migration\MigrationStep;
 
 /**
- * "Cancel order when payment fails", "Send payment instruction email" (Bank Transfer) and
- * "Client-side encryption" (Bancontact) became switches. Their former selects stored
- * "enabled"/"disabled", 0/1 and "enabledRedirect"/"disabledRedirect"; convert those values
- * to booleans for all sales channels, so existing shops keep their choice and the switches
- * show it correctly. Values that are already booleans are left alone.
+ * "Cancel order when payment fails" and "Send payment instruction email" (Bank Transfer)
+ * became switches. Their former selects stored "enabled"/"disabled" and 0/1; convert those
+ * values to booleans for all sales channels, so existing shops keep their choice and the
+ * switches show it correctly. Values that are already booleans are left alone.
+ * (Bancontact's "Client-side encryption" was removed instead, see
+ * Migration1795132800RemoveBancontactClientSideEncryption.)
  *
  * @internal
  */
@@ -19,13 +20,12 @@ class Migration1793232000ConvertSelectSettingsToSwitches extends MigrationStep
 {
     /**
      * Stored values that meant "on" before the update, per setting (compared case-insensitively).
-     * The previous code only acted on "enabled", 1 and "enabledRedirect", so other values such as
-     * "true" were off and stay off.
+     * The previous code only acted on "enabled" and 1, so other values such as "true" were off
+     * and stay off.
      */
     public const ENABLED_VALUES = [
         'BuckarooPayments.config.automaticallyCloseOpenOrders' => ['enabled'],
         'BuckarooPayments.config.transferSendEmail'            => ['1'],
-        'BuckarooPayments.config.redirectBancontact'           => ['enabledredirect'],
     ];
 
     public function getCreationTimestamp(): int
