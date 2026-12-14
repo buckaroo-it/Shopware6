@@ -33,6 +33,8 @@ class AsyncPaymentService
 {
     protected ?BuckarooLanguageResolver $languageResolver = null;
 
+    protected ?PaymentMethodRuleService $paymentMethodRuleService = null;
+
     public function __construct(
         public SettingsService $settingsService,
         public UrlService $urlService,
@@ -58,6 +60,16 @@ class AsyncPaymentService
     public function getLanguageResolver(): ?BuckarooLanguageResolver
     {
         return $this->languageResolver;
+    }
+
+    public function setPaymentMethodRuleService(PaymentMethodRuleService $paymentMethodRuleService): void
+    {
+        $this->paymentMethodRuleService = $paymentMethodRuleService;
+    }
+
+    public function getPaymentMethodRuleService(): PaymentMethodRuleService
+    {
+        return $this->paymentMethodRuleService ??= new PaymentMethodRuleService($this->settingsService);
     }
 
 
@@ -266,10 +278,10 @@ class AsyncPaymentService
         $criteria->addAssociation('order.orderCustomer.salutation');
         $criteria->addAssociation('order.billingAddress');
         $criteria->addAssociation('order.deliveries');
-        $criteria->addAssociation('order.deliveries.shippingAddress');
+        $criteria->addAssociation('order.deliveries.shippingOrderAddress');
         $criteria->addAssociation('order.transactions');
         $criteria->addAssociation('order.lineItems');
-        $criteria->addAssociation('order.deliveries.shippingAddress.country');
+        $criteria->addAssociation('order.deliveries.shippingOrderAddress.country');
         $criteria->addAssociation('order.billingAddress.country');
         $criteria->addAssociation('order.orderCustomer');
 

@@ -7,6 +7,7 @@ namespace Buckaroo\Shopware6\Subscribers;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -27,8 +28,17 @@ class PaymentContextRestoreSubscriber implements EventSubscriberInterface
         'frontend.action.buckaroo.cancel',
     ];
 
-    public function __construct(private readonly ?Connection $connection = null)
-    {
+    /**
+     * Shopware setting "Bind customer accounts to sales channel". When enabled, the storefront keeps
+     * the context token per sales channel in the session and copies it over the default key on
+     * every request.
+     */
+    private const CUSTOMER_BOUND_TO_SALES_CHANNEL = 'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel';
+
+    public function __construct(
+        private readonly SystemConfigService $systemConfigService,
+        private readonly Connection $connection
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -74,16 +84,13 @@ class PaymentContextRestoreSubscriber implements EventSubscriberInterface
         // are what the context resolution actually relies on, so skipping is safe.
         if ($request->hasSession()) {
             $session = $request->getSession();
-            $session->set('sw-context-token', $contextToken);
+            $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $contextToken);
 
-            // With core.systemWideLoginRegistration.isCustomerBoundToSalesChannel enabled,
-            // StorefrontSubscriber::startSession() renews the token of a session that is not tied to
-            // the request's sales channel. The session started on the cross-site return carries no
-            // sales channel yet, so without this the next storefront request (/checkout/finish)
-            // would swap the restored token for an anonymous one and log the customer out.
-            // Up to Shopware 6.7.7 it compares the session's sales channel id; from 6.7.8 it keeps
-            // the token per sales channel under "sw-context-token-<salesChannelId>". Set both.
-            $salesChannelId = $this->getSalesChannelId($request, $contextToken);
+            // Without the sales channel in the session, the next request (the finish page) would start a
+            // new anonymous context and the customer lands on the register page / empty cart.
+            // Up to Shopware 6.7.7 the storefront compares the session's sales channel id; from 6.7.8 it
+            // keeps the token per sales channel under "sw-context-token-<salesChannelId>". Set both.
+            $salesChannelId = $this->getBoundSalesChannelId($request, $contextToken);
             if ($salesChannelId !== null) {
                 $session->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, $salesChannelId);
                 $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN . '-' . $salesChannelId, $contextToken);
@@ -92,27 +99,27 @@ class PaymentContextRestoreSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The sales channel the restored context belongs to. /payment/finalize-transaction is not a
-     * storefront request, so the request carries none there; the persisted context does.
+     * The sales channel the restored context belongs to, only when customers are bound to it.
      */
-    private function getSalesChannelId(Request $request, string $contextToken): ?string
+    private function getBoundSalesChannelId(Request $request, string $contextToken): ?string
     {
+        if (!$this->systemConfigService->getBool(self::CUSTOMER_BOUND_TO_SALES_CHANNEL)) {
+            return null;
+        }
+
         $salesChannelId = $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID);
-        if (is_string($salesChannelId) && Uuid::isValid($salesChannelId)) {
-            return $salesChannelId;
-        }
 
-        if ($this->connection === null) {
-            return null;
-        }
-
-        try {
-            $salesChannelId = $this->connection->fetchOne(
-                'SELECT LOWER(HEX(sales_channel_id)) FROM sales_channel_api_context WHERE token = :token',
-                ['token' => $contextToken]
-            );
-        } catch (\Throwable) {
-            return null;
+        // payment.finalize.transaction is not resolved as a sales channel request,
+        // the sales channel is then taken from the stored context of the token
+        if (!is_string($salesChannelId) || $salesChannelId === '') {
+            try {
+                $salesChannelId = $this->connection->fetchOne(
+                    'SELECT LOWER(HEX(sales_channel_id)) FROM sales_channel_api_context WHERE token = :token',
+                    ['token' => $contextToken]
+                );
+            } catch (\Throwable) {
+                return null;
+            }
         }
 
         return is_string($salesChannelId) && Uuid::isValid($salesChannelId) ? $salesChannelId : null;

@@ -10,11 +10,12 @@ use Buckaroo\Shopware6\Service\In3LogoService;
 use Buckaroo\Shopware6\Service\SettingsService;
 use Buckaroo\Shopware6\Service\PayByBankService;
 use Buckaroo\Shopware6\Service\PayPalExpressCredentialsService;
+use Buckaroo\Shopware6\Service\PaymentAmountLimitService;
+use Buckaroo\Shopware6\Service\PaymentMethodRuleService;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Buckaroo\Shopware6\Service\IdealIssuerService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use Buckaroo\Shopware6\Handlers\AfterPayPaymentHandler;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Buckaroo\Shopware6\Storefront\Struct\BuckarooStruct;
 use Buckaroo\Shopware6\Handlers\CreditcardPaymentHandler;
@@ -36,6 +37,25 @@ use Symfony\Component\HttpFoundation\Request;
 
 class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
 {
+    /**
+     * PayPal Express button options as PayPal's style option names them; the first is PayPal's default
+     */
+    private const PAYPAL_BUTTON_COLORS = ['gold', 'blue', 'silver', 'white', 'black'];
+    private const PAYPAL_BUTTON_SHAPES = ['rect', 'pill'];
+    private const PAYPAL_BUTTON_LABELS = ['paypal', 'checkout', 'buynow', 'pay'];
+
+    /**
+     * Google Pay button options as Google's createButton() names them; the first is the default
+     */
+    private const GOOGLEPAY_BUTTON_COLORS = ['black', 'white'];
+    private const GOOGLEPAY_BUTTON_TYPES = ['buy', 'plain', 'pay', 'checkout', 'order', 'book', 'subscribe'];
+
+    /**
+     * Apple Pay button options as Apple's <apple-pay-button> names them; the first is the default
+     */
+    private const APPLEPAY_BUTTON_STYLES = ['black', 'white', 'white-outline'];
+    private const APPLEPAY_BUTTON_TYPES = ['plain', 'buy', 'check-out', 'order', 'book', 'subscribe'];
+
     /** @var CheckoutHelper $checkoutHelper */
     public CheckoutHelper $checkoutHelper;
 
@@ -70,6 +90,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     protected PayByBankService $payByBankService;
     protected In3LogoService $in3LogoService;
     protected PayPalExpressCredentialsService $paypalExpressCredentials;
+    protected ?PaymentAmountLimitService $paymentAmountLimitService;
+    protected PaymentMethodRuleService $paymentMethodRuleService;
 
     public function __construct(
         SalesChannelRepository $paymentMethodRepository,
@@ -79,7 +101,9 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         PayByBankService $payByBankService,
         In3LogoService $in3LogoService,
         IdealIssuerService $idealIssuerService,
-        PayPalExpressCredentialsService $paypalExpressCredentials
+        PayPalExpressCredentialsService $paypalExpressCredentials,
+        ?PaymentAmountLimitService $paymentAmountLimitService = null,
+        ?PaymentMethodRuleService $paymentMethodRuleService = null
     ) {
         $this->paymentMethodRepository = $paymentMethodRepository;
         $this->settingsService = $settingsService;
@@ -89,6 +113,8 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         $this->in3LogoService = $in3LogoService;
         $this->idealIssuerService = $idealIssuerService;
         $this->paypalExpressCredentials = $paypalExpressCredentials;
+        $this->paymentAmountLimitService = $paymentAmountLimitService;
+        $this->paymentMethodRuleService = $paymentMethodRuleService ?? new PaymentMethodRuleService($settingsService);
     }
 
     /**
@@ -128,38 +154,66 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         $paymentMethods = $event->getPage()->getPaymentMethods();
         $currency = $this->getCurrency($event);
 
+        $hasCompany = $event instanceof AccountEditOrderPageLoadedEvent
+            ? $this->paymentMethodRuleService->orderHasCompany($event->getPage()->getOrder())
+            : $this->paymentMethodRuleService->customerHasCompany($event->getSalesChannelContext()->getCustomer());
+
         foreach ($paymentMethods as $paymentMethod) {
             $buckarooKey = $this->getBuckarooKey($paymentMethod->getTranslated());
             if ($buckarooKey === null) {
                 continue;
             }
-            if (!$this->settingsService->getEnabled(
+
+            // Same rules the cart validator and the payment handlers enforce
+            if ($this->paymentMethodRuleService->getRestriction(
                 $buckarooKey,
-                $event->getSalesChannelContext()->getSalesChannelId()
-            )) {
-                $paymentMethods = $this->removePaymentMethod($paymentMethods, $paymentMethod->getId());
-            }
-            if (
-                $buckarooKey === 'payperemail' &&
-                $this->isPayPermMailDisabledInFrontend(
-                    $event->getSalesChannelContext()->getSalesChannelId()
-                )
-            ) {
+                $event->getSalesChannelContext()->getSalesChannelId(),
+                $currency->getIsoCode(),
+                $hasCompany
+            ) !== null) {
                 $paymentMethods = $this->removePaymentMethod($paymentMethods, $paymentMethod->getId());
             }
 
-            if ($buckarooKey === 'afterpay' && !$this->canShowAfterpay($event)) {
-                $paymentMethods = $this->removePaymentMethod($paymentMethods, $paymentMethod->getId());
-            }
-
-            if ($buckarooKey === 'twint' && $currency->getIsoCode() !== 'CHF') {
-                $paymentMethods = $this->removePaymentMethod($paymentMethods, $paymentMethod->getId());
-            }
-            if ($buckarooKey === 'swish' && $currency->getIsoCode() !== 'SEK') {
+            if (!$this->isWithinOrderAmountLimits($event, $buckarooKey)) {
                 $paymentMethods = $this->removePaymentMethod($paymentMethods, $paymentMethod->getId());
             }
         }
         $event->getPage()->setPaymentMethods($paymentMethods);
+    }
+
+    /**
+     * Minimum / maximum order amount of the payment method, checked against the cart
+     * total on the confirm page and against the order total when the payment method
+     * of an existing order is changed.
+     *
+     * @param CheckoutConfirmPageLoadedEvent|AccountEditOrderPageLoadedEvent $event
+     */
+    private function isWithinOrderAmountLimits($event, string $buckarooKey): bool
+    {
+        $limits = $this->paymentAmountLimitService;
+        $salesChannelId = $event->getSalesChannelContext()->getSalesChannelId();
+
+        if ($limits === null || !$limits->hasLimits($buckarooKey, $salesChannelId)) {
+            return true;
+        }
+
+        if ($event instanceof AccountEditOrderPageLoadedEvent) {
+            $order = $event->getPage()->getOrder();
+
+            return $limits->isAmountAllowed(
+                $buckarooKey,
+                $limits->getOrderAmount($order),
+                $salesChannelId,
+                $order->getTotalRounding()?->getDecimals() ?? 2
+            );
+        }
+
+        return $limits->isAmountAllowed(
+            $buckarooKey,
+            $event->getPage()->getCart()->getPrice()->getTotalPrice(),
+            $salesChannelId,
+            $event->getSalesChannelContext()->getTotalRounding()->getDecimals()
+        );
     }
 
     public function isPayPermMailDisabledInFrontend(?string $salesChannelId = null): bool
@@ -320,24 +374,26 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             'showIdealFastCheckout'    => $this->showIdealFastCheckout($salesChannelId, 'checkout'),
             'paypalMerchantId'         => $this->getPaypalExpressMerchantId($salesChannelId),
             'paypalIsTestMode'         => $this->paypalExpressCredentials->isTestMode($salesChannelId),
+            'paypalButtonStyle'        => $this->getPaypalButtonStyle($salesChannelId),
             'applePayMerchantId'       => $this->getAppleMerchantId($salesChannelId),
+            'applepayButtonStyle'      => $this->getApplepayButtonStyle($salesChannelId),
+            'applepayButtonType'       => $this->getApplepayButtonType($salesChannelId),
             'showApplePay'             => $this->showApplePayExpress($salesChannelId, 'checkout'),
             'isAppleDevice'            => $this->isAppleDevice($request),
             'showGooglePay'            => $this->showGooglePayExpress($salesChannelId, 'checkout'),
             'googlepayMerchantId'      => $this->getGoogleMerchantId($salesChannelId),
             'googlepayGatewayMerchantId' => $this->getGooglepayGatewayMerchantId($salesChannelId),
             'googlepayButtonStyle'     => $this->getGooglepayButtonStyle($salesChannelId),
+            'googlepayButtonType'      => $this->getGooglepayButtonType($salesChannelId),
             'googlepayEnvironment'     => $this->getGooglepayEnvironment($salesChannelId),
             'websiteKey'               => $this->settingsService->getSetting('websiteKey', $salesChannelId),
             'canShowPhone'          => $this->canShowPhone($customer),
-            'methodsWithFinancialWarning' => $this->getMethodsWithFinancialWarning($salesChannelId),
             'countryBillingIso'     => $this->getCountryBillingIso($customer),
             'countryShippingIso'    => $this->getCountryShippingIso($customer),
             'validHouseNumbers'     => $this->areValidHouseNumbers($event),
             'afterpayOld' => $this->getSettingAsBool('afterpayEnabledold', $salesChannelId),
             'afterpay_billing_coc' => $this->getAfterpayBillingCoc($customer),
-            'redirectBancontact' =>
-                $this->settingsService->getSetting('redirectBancontact', $salesChannelId) === 'enabledRedirect']);
+            'bancontactHostedFields' => $this->canShowBancontactHostedFields($salesChannelId)]);
 
         $event->getPage()->addExtension(
             BuckarooStruct::EXTENSION_NAME,
@@ -405,28 +461,6 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         return $this->settingsService->getSetting($key . "Showissuers", $salesChannelId) !== false;
     }
 
-    private function getMethodsWithFinancialWarning(string $salesChannelId): array
-    {
-        $methods = [
-            'Billink',
-            'capayable',
-            'afterpay'
-        ];
-
-        $withFinancialWarning = [];
-        foreach ($methods as $method) {
-            if (
-                $this->settingsService->getSetting(
-                    $method . "Financialwarning",
-                    $salesChannelId
-                ) !== false
-            ) {
-                $withFinancialWarning[] = $method;
-            }
-        }
-        return $withFinancialWarning;
-    }
-
     private function getBillinkPaymentType(CustomerEntity $customer): string
     {
         $billingAddress = $customer->getActiveBillingAddress();
@@ -464,7 +498,10 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             'showIdealFastCheckout'     => $this->showIdealFastCheckout($salesChannelId, 'cart'),
             'paypalMerchantId'          => $this->getPaypalExpressMerchantId($salesChannelId),
             'paypalIsTestMode'          => $this->paypalExpressCredentials->isTestMode($salesChannelId),
+            'paypalButtonStyle'         => $this->getPaypalButtonStyle($salesChannelId),
             'applePayMerchantId'        => $this->getAppleMerchantId($salesChannelId),
+            'applepayButtonStyle'       => $this->getApplepayButtonStyle($salesChannelId),
+            'applepayButtonType'        => $this->getApplepayButtonType($salesChannelId),
             'isAppleDevice'             => $this->isAppleDevice($request),
             'websiteKey'                => $this->settingsService->getSetting('websiteKey', $salesChannelId),
             'showApplePay'              => $this->showApplePayExpress($salesChannelId, 'cart'),
@@ -472,6 +509,7 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             'googlepayMerchantId'       => $this->getGoogleMerchantId($salesChannelId),
             'googlepayGatewayMerchantId' => $this->getGooglepayGatewayMerchantId($salesChannelId),
             'googlepayButtonStyle'      => $this->getGooglepayButtonStyle($salesChannelId),
+            'googlepayButtonType'       => $this->getGooglepayButtonType($salesChannelId),
             'googlepayEnvironment'      => $this->getGooglepayEnvironment($salesChannelId),
             'idealFastCheckoutLogo'     => $this->getIdealFastCheckoutLogo($salesChannelId)
         ]);
@@ -528,13 +566,17 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             'showIdealFastCheckout' => $this->showIdealFastCheckout($salesChannelId),
             'paypalMerchantId' => $this->getPaypalExpressMerchantId($salesChannelId),
             'paypalIsTestMode' => $this->paypalExpressCredentials->isTestMode($salesChannelId),
+            'paypalButtonStyle' => $this->getPaypalButtonStyle($salesChannelId),
             'applePayMerchantId' => $this->getAppleMerchantId($salesChannelId),
+            'applepayButtonStyle' => $this->getApplepayButtonStyle($salesChannelId),
+            'applepayButtonType' => $this->getApplepayButtonType($salesChannelId),
             'isAppleDevice' => $this->isAppleDevice($request),
             'websiteKey' => $this->settingsService->getSetting('websiteKey', $salesChannelId),
             'googlepayShowProduct'      => $this->showGooglePayExpress($salesChannelId, 'product'),
             'googlepayMerchantId'       => $this->getGoogleMerchantId($salesChannelId),
             'googlepayGatewayMerchantId' => $this->getGooglepayGatewayMerchantId($salesChannelId),
             'googlepayButtonStyle'      => $this->getGooglepayButtonStyle($salesChannelId),
+            'googlepayButtonType'       => $this->getGooglepayButtonType($salesChannelId),
             'googlepayEnvironment'      => $this->getGooglepayEnvironment($salesChannelId),
             'idealFastCheckoutLogo' => $this->getIdealFastCheckoutLogo($salesChannelId)
         ]);
@@ -546,7 +588,10 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     }
     protected function showPaypalExpress(string $salesChannelId, string $page = 'product'): bool
     {
-        if (!$this->settingsService->getEnabled('paypal', $salesChannelId)) {
+        if (
+            !$this->settingsService->getEnabled('paypal', $salesChannelId) ||
+            !$this->getSettingAsBool('paypalExpressEnabled', $salesChannelId)
+        ) {
             return false;
         }
 
@@ -563,6 +608,34 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     {
         return $this->paypalExpressCredentials->getMerchantId($salesChannelId);
     }
+
+    /**
+     * PayPal Express button style of the sales channel, in the form of PayPal's style option.
+     * Missing or unknown values fall back to PayPal's default look (gold, rectangular, plain).
+     *
+     * @return array{color: string, shape: string, label: string}
+     */
+    protected function getPaypalButtonStyle(string $salesChannelId): array
+    {
+        return [
+            'color' => $this->getSettingOption('paypalExpressButtonStyle', self::PAYPAL_BUTTON_COLORS, $salesChannelId),
+            'shape' => $this->getSettingOption('paypalExpressButtonShape', self::PAYPAL_BUTTON_SHAPES, $salesChannelId),
+            'label' => $this->getSettingOption('paypalExpressButtonType', self::PAYPAL_BUTTON_LABELS, $salesChannelId),
+        ];
+    }
+
+    /**
+     * The setting when it is one of the options, otherwise the first option
+     *
+     * @param non-empty-list<string> $options
+     */
+    private function getSettingOption(string $key, array $options, string $salesChannelId): string
+    {
+        $value = $this->settingsService->getSetting($key, $salesChannelId);
+
+        return is_string($value) && in_array($value, $options, true) ? $value : $options[0];
+    }
+
     protected function showIdealFastCheckout(string $salesChannelId, string $page = 'product'): bool
     {
         if (
@@ -591,12 +664,15 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     }
     /**
      * Whether the Apple Pay express button may be rendered on a given storefront
-     * location. Requires the Apple Pay payment method to be enabled, a configured
-     * merchant id (guid) and the per-location visibility setting to be enabled.
+     * location. Requires the Apple Pay payment method and its express button to be enabled,
+     * a configured merchant id (guid) and the page to be selected in "Display Apple Pay button".
      */
     protected function showApplePayExpress(string $salesChannelId, string $page = 'product'): bool
     {
-        if (!$this->settingsService->getEnabled('applepay', $salesChannelId)) {
+        if (
+            !$this->settingsService->getEnabled('applepay', $salesChannelId) ||
+            !$this->getSettingAsBool('applepayExpressEnabled', $salesChannelId)
+        ) {
             return false;
         }
 
@@ -605,41 +681,26 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             return false;
         }
 
-        $settings = [
-            'product'  => 'applepayShowProduct',
-            'cart'     => 'applepayShowCart',
-            'checkout' => 'applepayShowCheckout',
-        ];
-
-        if (!isset($settings[$page])) {
-            return false;
-        }
-
-        return $this->getSettingAsBool($settings[$page], $salesChannelId);
+        $locations = $this->settingsService->getSetting('applepayExpresslocation', $salesChannelId);
+        return is_array($locations) && in_array($page, $locations, true);
     }
 
     /**
      * Whether the Google Pay express button may be rendered on a given storefront
-     * location. Requires the Google Pay payment method to be enabled and the
-     * per-location visibility setting to be enabled.
+     * location. Requires the Google Pay payment method and its express button to be
+     * enabled and the page to be selected in "Display Google Pay button".
      */
     protected function showGooglePayExpress(string $salesChannelId, string $page = 'product'): bool
     {
-        if (!$this->settingsService->getEnabled('googlepay', $salesChannelId)) {
+        if (
+            !$this->settingsService->getEnabled('googlepay', $salesChannelId) ||
+            !$this->getSettingAsBool('googlepayExpressEnabled', $salesChannelId)
+        ) {
             return false;
         }
 
-        $settings = [
-            'product'  => 'googlepayShowProduct',
-            'cart'     => 'googlepayShowCart',
-            'checkout' => 'googlepayShowCheckout',
-        ];
-
-        if (!isset($settings[$page])) {
-            return false;
-        }
-
-        return $this->getSettingAsBool($settings[$page], $salesChannelId);
+        $locations = $this->settingsService->getSetting('googlepayExpresslocation', $salesChannelId);
+        return is_array($locations) && in_array($page, $locations, true);
     }
 
     protected function getAppleMerchantId(string $salesChannelId): ?string
@@ -649,6 +710,24 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
             return (string)$merchantId;
         }
         return null;
+    }
+
+    /**
+     * Apple Pay button colour of the sales channel: black (also for a missing or unknown value),
+     * white or white-outline
+     */
+    protected function getApplepayButtonStyle(string $salesChannelId): string
+    {
+        return $this->getSettingOption('applepayButtonStyle', self::APPLEPAY_BUTTON_STYLES, $salesChannelId);
+    }
+
+    /**
+     * Apple Pay button type of the sales channel: the wording next to the Apple Pay logo.
+     * "plain" (the former fixed button, logo only) when missing or unknown.
+     */
+    protected function getApplepayButtonType(string $salesChannelId): string
+    {
+        return $this->getSettingOption('applepayButtonType', self::APPLEPAY_BUTTON_TYPES, $salesChannelId);
     }
 
     protected function getGoogleMerchantId(string $salesChannelId): ?string
@@ -674,13 +753,21 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         return null;
     }
 
+    /**
+     * Google Pay button colour of the sales channel: black (also for a missing or unknown value) or white
+     */
     protected function getGooglepayButtonStyle(string $salesChannelId): string
     {
-        $style = $this->settingsService->getSetting('googlepayButtonStyle', $salesChannelId);
-        if (is_string($style) && in_array($style, ['default', 'black', 'white'], true)) {
-            return $style;
-        }
-        return 'default';
+        return $this->getSettingOption('googlepayButtonStyle', self::GOOGLEPAY_BUTTON_COLORS, $salesChannelId);
+    }
+
+    /**
+     * Google Pay button type of the sales channel: the wording next to the logo.
+     * "buy" (the former fixed text) when missing or unknown.
+     */
+    protected function getGooglepayButtonType(string $salesChannelId): string
+    {
+        return $this->getSettingOption('googlepayButtonType', self::GOOGLEPAY_BUTTON_TYPES, $salesChannelId);
     }
 
     protected function getGooglepayEnvironment(string $salesChannelId): string
@@ -827,84 +914,6 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Check if we can display afterpay when b2b is enabled
-     *
-     * @param AccountEditOrderPageLoadedEvent|CheckoutConfirmPageLoadedEvent $event
-     *
-     * @return boolean
-     */
-    protected function canShowAfterpay($event): bool
-    {
-        $shippingCompany = null;
-        $billingCompany = null;
-
-        $isStrictB2B = $this->settingsService->getSetting(
-            'afterpayCustomerType',
-            $event->getSalesChannelContext()->getSalesChannelId()
-        ) === AfterPayPaymentHandler::CUSTOMER_TYPE_B2B;
-
-
-        if ($event instanceof AccountEditOrderPageLoadedEvent) {
-            $order = $event->getPage()->getOrder();
-
-            $billingAddress = $order->getBillingAddress();
-            if ($billingAddress !== null) {
-                $billingCompany = $billingAddress->getCompany();
-            }
-
-            if ($order->getDeliveries() !== null) {
-                $shippingAddress = null;
-                $firstDelivery = $order->getDeliveries()->first();
-                if ($firstDelivery !== null) {
-                    $shippingAddress = $firstDelivery->getShippingOrderAddress();
-                }
-                if ($shippingAddress !== null) {
-                    $shippingCompany = $shippingAddress->getCompany();
-                }
-            }
-        }
-
-        if ($event instanceof CheckoutConfirmPageLoadedEvent) {
-            $customer = $event->getSalesChannelContext()->getCustomer();
-
-            if ($customer === null) {
-                return false;
-            }
-
-            $billingAddress = $customer->getDefaultBillingAddress();
-
-            if ($billingAddress !== null) {
-                $billingCompany = $billingAddress->getCompany();
-            }
-
-            $shippingAddress = $customer->getDefaultShippingAddress();
-            if ($shippingAddress !== null) {
-                $shippingCompany = $shippingAddress->getCompany();
-            }
-        }
-        if (
-            $isStrictB2B &&
-            $this->isCompanyEmpty($billingCompany) &&
-            $this->isCompanyEmpty($shippingCompany)
-        ) {
-            return false;
-        }
-
-        return true;
-    }
-    /**
-     * Check if company is empty
-     *
-     * @param string $company
-     *
-     * @return boolean
-     */
-    private function isCompanyEmpty(?string $company = null)
-    {
-        return null === $company || strlen(trim($company)) === 0;
-    }
-
-    /**
      * Can display phone number if required
      *
      * @param CustomerEntity $customer
@@ -981,6 +990,17 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
         }
         
         return $country->getIso();
+    }
+
+    /**
+     * Bancontact Hosted Fields need the Hosted Fields Client ID and Secret to get a
+     * token, without them the fields cannot load, so Bancontact keeps the redirect.
+     */
+    private function canShowBancontactHostedFields(string $salesChannelId): bool
+    {
+        return $this->getSettingAsBool('bancontactmrcashHostedFields', $salesChannelId) &&
+            $this->settingsService->getSettingAsString('clientId', $salesChannelId) !== '' &&
+            $this->settingsService->getSettingAsString('clientSecret', $salesChannelId) !== '';
     }
 
     /**

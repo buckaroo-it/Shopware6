@@ -6,6 +6,7 @@ namespace Buckaroo\Shopware6\Handlers;
 
 // phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 
+use Buckaroo\Shopware6\Buckaroo\Client;
 use Buckaroo\Shopware6\Events\AfterPaymentRequestEvent;
 use Buckaroo\Shopware6\Events\BeforePaymentRequestEvent;
 use Buckaroo\Shopware6\Service\AsyncPaymentService;
@@ -109,6 +110,14 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
                 ): void {
                     $this->parent->runBeforePayLegacy($transaction, $dataBag, $salesChannelContext);
                 }
+
+                protected function configureLegacyClient(
+                    Client $client,
+                    string $paymentCode,
+                    SalesChannelContext $salesChannelContext
+                ): void {
+                    $this->parent->runConfigureLegacyClient($client, $paymentCode, $salesChannelContext);
+                }
             };
 
             return $legacyHandler->pay($transaction, $dataBag, $salesChannelContext);
@@ -125,6 +134,31 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
             SalesChannelContext $salesChannelContext
         ): void {
             $this->beforePayLegacy($transaction, $dataBag, $salesChannelContext);
+        }
+
+        /**
+         * Lets the delegated legacy handler run this handler's configureLegacyClient() hook.
+         *
+         * @internal
+         */
+        public function runConfigureLegacyClient(
+            Client $client,
+            string $paymentCode,
+            SalesChannelContext $salesChannelContext
+        ): void {
+            $this->configureLegacyClient($client, $paymentCode, $salesChannelContext);
+        }
+
+        /**
+         * Hook for specific handlers to adjust the Buckaroo client before the legacy request
+         * is sent. Kept apart from configureClient(), which only runs on the 6.7 pay flow.
+         */
+        protected function configureLegacyClient(
+            Client $client,
+            string $paymentCode,
+            SalesChannelContext $salesChannelContext
+        ): void {
+            // Default no-op
         }
 
         /**
@@ -274,6 +308,20 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
                     return null;
                 }
 
+                // validate() only runs when an order is placed; paying an existing order
+                // (handle-payment, changing the payment method afterwards) arrives here directly
+                $buckarooKey = $this->getBuckarooKey();
+                if (
+                    $buckarooKey !== null
+                    && $this->asyncPaymentService->getPaymentMethodRuleService()
+                        ->getOrderRestriction($buckarooKey, $order, $context) !== null
+                ) {
+                    throw \Shopware\Core\Checkout\Payment\PaymentException::asyncProcessInterrupted(
+                        $transactionId,
+                        'Payment method not available'
+                    );
+                }
+
                 $contextToken = $this->getContextTokenFromRequest($request);
                 $salesChannelContext = $this->asyncPaymentService->getSalesChannelContext(
                     $context,
@@ -324,7 +372,7 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
 
                 // Handle zero amount payments
                 if ($order->getAmountTotal() <= 0) {
-                    return new RedirectResponse($transaction->getReturnUrl());
+                    return $this->redirectToReturnUrl($transaction);
                 }
 
                 $urlGenerator = new PaymentUrlGenerator($this->asyncPaymentService);
@@ -437,8 +485,8 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
                 if ($response->hasRedirect()) {
                     return new RedirectResponse($response->getRedirectUrl());
                 }
-                
-                return new RedirectResponse($transaction->getReturnUrl());
+
+                return $this->redirectToReturnUrl($transaction);
             } catch (\Shopware\Core\Checkout\Payment\PaymentException $e) {
                 // Re-throw payment exceptions so they trigger error redirect
                 throw $e;
@@ -453,6 +501,45 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
                     'Payment processing failed: ' . $e->getMessage()
                 );
             }
+        }
+
+        /**
+         * Runs before the order is persisted (storefront and Store API checkout); a
+         * payment method the merchant settings do not allow stops the order here.
+         */
+        public function validate(
+            \Shopware\Core\Checkout\Cart\Cart $cart,
+            RequestDataBag $dataBag,
+            SalesChannelContext $context
+        ): ?Struct {
+            $buckarooKey = $this->getBuckarooKey();
+            if (
+                $buckarooKey !== null
+                && $this->asyncPaymentService->getPaymentMethodRuleService()
+                    ->getCartRestriction($buckarooKey, $context) !== null
+            ) {
+                throw \Shopware\Core\Checkout\Payment\PaymentException::validatePreparedPaymentInterrupted(
+                    'Payment method not available'
+                );
+            }
+
+            return null;
+        }
+
+        /**
+         * Buckaroo key of the payment class this handler pays with.
+         */
+        private function getBuckarooKey(): ?string
+        {
+            if ($this->paymentClass === '' || !class_exists($this->paymentClass)) {
+                return null;
+            }
+
+            $paymentClass = new $this->paymentClass();
+
+            return $paymentClass instanceof \Buckaroo\Shopware6\PaymentMethods\AbstractPayment
+                ? $paymentClass->getBuckarooKey()
+                : null;
         }
 
         /**
@@ -570,6 +657,17 @@ if (interface_exists('\Shopware\Core\Checkout\Payment\Cart\PaymentHandler\Asynch
                 return '';
             }
             return $contextToken;
+        }
+
+        /**
+         * On Shopware 6.7 a transaction can come without a return URL; then there is nothing
+         * to redirect to, and returning null lets Shopware continue the checkout.
+         */
+        private function redirectToReturnUrl(PaymentTransactionStruct $transaction): ?RedirectResponse
+        {
+            $returnUrl = $transaction->getReturnUrl();
+
+            return $returnUrl ? new RedirectResponse($returnUrl) : null;
         }
 
         /**

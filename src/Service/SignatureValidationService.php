@@ -11,6 +11,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 class SignatureValidationService
 {
+    private const SIGNED_PARAMETER_PREFIXES = ['brq', 'add', 'cust', 'wc'];
+
     protected SettingsService $settingsService;
 
     protected LoggerInterface $logger;
@@ -86,6 +88,10 @@ class SignatureValidationService
             return false;
         }
 
+        if (!$this->hasStringSignedValues($postData)) {
+            return false;
+        }
+
         try {
             $secretKey = $this->settingsService->getSetting('secretKey', $salesChannelId);
 
@@ -117,6 +123,25 @@ class SignatureValidationService
 
             return false;
         }
+    }
+
+    /**
+     * Signed parameters must contain string values. The prefix is matched the way the SDK
+     * selects the signed fields: the part before the first underscore, case-insensitive.
+     *
+     * @param array<mixed> $postData
+     */
+    private function hasStringSignedValues(array $postData): bool
+    {
+        foreach ($postData as $key => $value) {
+            $prefix = strtolower(explode('_', (string)$key)[0]);
+
+            if (in_array($prefix, self::SIGNED_PARAMETER_PREFIXES, true) && !is_string($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -166,13 +191,9 @@ class SignatureValidationService
             case 'brq_customer_name':
             case 'brq_service_ideal_consumername':
             case 'brq_service_transfer_consumername':
-            case 'brq_service_payconiq_payconiqandroidurl':
             case 'brq_service_paypal_payeremail':
             case 'brq_service_paypal_payerfirstname':
             case 'brq_service_paypal_payerlastname':
-            case 'brq_service_payconiq_payconiqiosurl':
-            case 'brq_service_payconiq_payconiqurl':
-            case 'brq_service_payconiq_qrurl':
             case 'brq_service_masterpass_customerphonenumber':
             case 'brq_service_masterpass_shippingrecipientphonenumber':
             case 'brq_invoicedate':
@@ -182,6 +203,28 @@ class SignatureValidationService
             case 'brq_invoicepaylink':
             case 'brq_service_transfer_accountholdername':
             case 'brq_service_transfer_customeraccountname':
+            case 'brq_service_ideal_contactdetailsfirstname':
+            case 'brq_service_ideal_contactdetailslastname':
+            case 'brq_service_ideal_contactdetailsphonenumber':
+            case 'brq_service_ideal_contactdetailsemail':
+            case 'brq_service_ideal_shippingaddressfirstname':
+            case 'brq_service_ideal_shippingaddresslastname':
+            case 'brq_service_ideal_shippingaddresscompanyname':
+            case 'brq_service_ideal_shippingaddresspostalcode':
+            case 'brq_service_ideal_shippingaddressaddition':
+            case 'brq_service_ideal_shippingaddresshousenumber':
+            case 'brq_service_ideal_shippingaddressstreet':
+            case 'brq_service_ideal_shippingaddresscity':
+            case 'brq_service_ideal_shippingaddresscountryname':
+            case 'brq_service_ideal_invoiceaddressfirstname':
+            case 'brq_service_ideal_invoiceaddresslastname':
+            case 'brq_service_ideal_invoiceaddresscompanyname':
+            case 'brq_service_ideal_invoiceaddresspostalcode':
+            case 'brq_service_ideal_invoiceaddressaddition':
+            case 'brq_service_ideal_invoiceaddresshousenumber':
+            case 'brq_service_ideal_invoiceaddressstreet':
+            case 'brq_service_ideal_invoiceaddresscity':
+            case 'brq_service_ideal_invoiceaddresscountryname':
             case 'cust_customerbillingfirstname':
             case 'cust_customerbillinglastname':
             case 'cust_customerbillingemail':

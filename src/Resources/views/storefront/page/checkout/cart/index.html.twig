@@ -14,13 +14,16 @@
                 page: "cart",
                 merchantId: buckaroo.paypalMerchantId,
                 isTestMode: buckaroo.paypalIsTestMode,
+                style: buckaroo.paypalButtonStyle,
                 websiteKey: buckaroo.websiteKey,
                 i18n: expressI18n
             } : null,
             applePayOptions: buckaroo.showApplePay ? {
                 page: "cart",
                 merchantId: buckaroo.applePayMerchantId,
-                cultureCode: page.header.activeLanguage.translationCode.code,
+                cultureCode: context.languageInfo.localeCode ?? page.header.activeLanguage.translationCode.code,
+                buttonStyle: buckaroo.applepayButtonStyle,
+                buttonType: buckaroo.applepayButtonType,
                 i18n: expressI18n
             } : null,
             googlePayOptions: buckaroo.showGooglePay ? {
@@ -29,6 +32,7 @@
                 gatewayMerchantId: buckaroo.googlepayGatewayMerchantId,
                 merchantName: buckaroo.websiteKey,
                 buttonColor: buckaroo.googlepayButtonStyle,
+                buttonType: buckaroo.googlepayButtonType,
                 environment: buckaroo.googlepayEnvironment
             } : null,
             idealOptions: buckaroo.showIdealFastCheckout ? {
