@@ -170,13 +170,13 @@ class SignatureValidationService
         return $normalized;
     }
 
+    /**
+     * Gift card services (Boekenbon, VVV Giftcard, Fashioncheque, ...) send the field
+     * "brq_SERVICE_<service>_Additional Info" with a space, which PHP turns into an underscore.
+     */
     private function getCorrectKey(string $key): string
     {
-        if ($key === 'brq_SERVICE_boekenbon_Additional_Info') {
-            $key = 'brq_SERVICE_boekenbon_Additional Info';
-        }
-
-        return $key;
+        return (string)preg_replace('/^(brq_SERVICE_.+_Additional)_(Info)$/', '$1 $2', $key);
     }
 
     /**
