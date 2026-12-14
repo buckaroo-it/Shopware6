@@ -93,6 +93,13 @@ class RefundService
             $request->get('customRefundAmount'),
         );
 
+        if ($amountRemaining <= 0) {
+            return [[
+                'status' => false,
+                'message' => $this->translator->trans("buckaroo-payment.paylink.invalid_amount")
+            ]];
+        }
+
         $responses = [];
         foreach ($transactionsToRefund as $item) {
             if ($amountRemaining <= 0) {
@@ -575,7 +582,7 @@ class RefundService
 
     /**
      * Every order item must carry a numeric total amount. Discount lines carry a
-     * negative total and lower the refund amount; a sum of zero or less refunds nothing.
+     * negative total and lower the refund amount.
      *
      * @param array<mixed> $orderItems
      *
