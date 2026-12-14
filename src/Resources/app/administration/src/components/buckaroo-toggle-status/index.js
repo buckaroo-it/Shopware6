@@ -1,6 +1,6 @@
 const { Component, Mixin } = Shopware;
-import template from "./buckaroo-toggle-status.html.twig";
-import './style.scss'
+import template from './buckaroo-toggle-status.html.twig';
+import './style.scss';
 import {
     isPaymentEnabled,
     getConfigValue,
@@ -8,44 +8,42 @@ import {
     isTestModeSelectable,
     overridesInheritedValue,
     withConfigValues,
-    SHARED_ENVIRONMENT_METHODS
+    SHARED_ENVIRONMENT_METHODS,
 } from '../../utils/payment-status';
 
-Component.register("buckaroo-toggle-status", {
+Component.register('buckaroo-toggle-status', {
     template,
 
-    mixins: [
-        Mixin.getByName('notification')
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         method: {
             type: String,
-            required: true
+            required: true,
         },
         label: {
             type: String,
             required: false,
-            default: ''
+            default: '',
         },
         // Title of the method whose test mode this method follows (e.g. iDEAL for iDEAL QR)
         sharedEnvironmentLabel: {
             type: String,
             required: false,
-            default: ''
+            default: '',
         },
         value: {
-            required: true
+            required: true,
         },
         // "All Sales Channels" values when a sales channel is selected, else null
         inheritedValue: {
             type: Object,
             required: false,
-            default: null
+            default: null,
         },
         currentSalesChannelId: {
             required: true,
-        }
+        },
     },
 
     emits: ['input'],
@@ -55,7 +53,7 @@ Component.register("buckaroo-toggle-status", {
     data() {
         return {
             isLoading: false,
-        }
+        };
     },
 
     computed: {
@@ -69,22 +67,30 @@ Component.register("buckaroo-toggle-status", {
         status() {
             const values = this.resolvedValues;
 
-            return isPaymentEnabled(values, this.method) ? getPaymentMode(values, this.method) : 'off';
+            return isPaymentEnabled(values, this.method)
+                ? getPaymentMode(values, this.method)
+                : 'off';
         },
 
         resolvedValues() {
-            const names = [`${this.method}Enabled`, `${this.method}Environment`];
+            const names = [
+                `${this.method}Enabled`,
+                `${this.method}Environment`,
+            ];
             if (SHARED_ENVIRONMENT_METHODS[this.method]) {
-                names.push(`${SHARED_ENVIRONMENT_METHODS[this.method]}Environment`);
+                names.push(
+                    `${SHARED_ENVIRONMENT_METHODS[this.method]}Environment`
+                );
             }
 
             const values = {};
             names.forEach((name) => {
                 const ownValue = getConfigValue(this.value, name);
 
-                values[`BuckarooPayments.config.${name}`] = this.canInherit && !overridesInheritedValue(ownValue)
-                    ? getConfigValue(this.inheritedValue, name)
-                    : ownValue;
+                values[`BuckarooPayments.config.${name}`] =
+                    this.canInherit && !overridesInheritedValue(ownValue)
+                        ? getConfigValue(this.inheritedValue, name)
+                        : ownValue;
             });
 
             return values;
@@ -107,15 +113,20 @@ Component.register("buckaroo-toggle-status", {
 
         // The sales channel has no "Enabled" value of its own, so the status comes from "All Sales Channels"
         isInherited() {
-            const ownEnabled = getConfigValue(this.value, `${this.method}Enabled`);
+            const ownEnabled = getConfigValue(
+                this.value,
+                `${this.method}Enabled`
+            );
 
             return this.canInherit && !overridesInheritedValue(ownEnabled);
-        }
+        },
     },
 
     methods: {
         isOptionDisabled(option) {
-            return this.isLoading || (option === 'test' && this.isTestUnavailable);
+            return (
+                this.isLoading || (option === 'test' && this.isTestUnavailable)
+            );
         },
 
         setStatus(status) {
@@ -137,14 +148,20 @@ Component.register("buckaroo-toggle-status", {
 
         // Saves the status the sales channel inherits as its own, so it no longer follows "All Sales Channels"
         removeInheritance() {
-            if (!SHARED_ENVIRONMENT_METHODS[this.method] || this.status === 'off') {
+            if (
+                !SHARED_ENVIRONMENT_METHODS[this.method] ||
+                this.status === 'off'
+            ) {
                 return this.saveStatus(this.status);
             }
 
             // A method that follows the parent's test mode keeps its own inherited environment, not
             // the mode it resolves to through the parent, so it still follows the parent afterwards
             const data = { [this.enabledKey()]: true };
-            const environment = getConfigValue(this.resolvedValues, `${this.method}Environment`);
+            const environment = getConfigValue(
+                this.resolvedValues,
+                `${this.method}Environment`
+            );
             if (overridesInheritedValue(environment)) {
                 data[this.environmentKey()] = environment;
             }
@@ -154,7 +171,10 @@ Component.register("buckaroo-toggle-status", {
 
         // Removes the sales channel's own status (null deletes the values), so it follows "All Sales Channels" again
         restoreInheritance() {
-            return this.persist({ [this.enabledKey()]: null, [this.environmentKey()]: null });
+            return this.persist({
+                [this.enabledKey()]: null,
+                [this.environmentKey()]: null,
+            });
         },
 
         enabledKey() {
@@ -170,7 +190,11 @@ Component.register("buckaroo-toggle-status", {
             // the changed settings themselves to undo the change when saving fails
             const previous = {};
             Object.keys(data).forEach((key) => {
-                previous[key] = getConfigValue(this.value, key.replace('BuckarooPayments.config.', '')) ?? null;
+                previous[key] =
+                    getConfigValue(
+                        this.value,
+                        key.replace('BuckarooPayments.config.', '')
+                    ) ?? null;
             });
 
             this.$emit('input', withConfigValues(this.value, data));
@@ -178,10 +202,12 @@ Component.register("buckaroo-toggle-status", {
             this.isLoading = true;
             try {
                 await this.systemConfigApiService.batchSave({
-                    [this.currentSalesChannelId]: data
+                    [this.currentSalesChannelId]: data,
                 });
                 this.createNotificationSuccess({
-                    message: this.$tc('sw-extension-store.component.sw-extension-config.messageSaveSuccess'),
+                    message: this.$tc(
+                        'sw-extension-store.component.sw-extension-config.messageSaveSuccess'
+                    ),
                 });
             } catch (error) {
                 this.$emit('input', withConfigValues(this.value, previous));
@@ -191,6 +217,6 @@ Component.register("buckaroo-toggle-status", {
             } finally {
                 this.isLoading = false;
             }
-        }
-    }
-})
+        },
+    },
+});
