@@ -137,7 +137,19 @@ Component.register("buckaroo-toggle-status", {
 
         // Saves the status the sales channel inherits as its own, so it no longer follows "All Sales Channels"
         removeInheritance() {
-            return this.saveStatus(this.status);
+            if (!SHARED_ENVIRONMENT_METHODS[this.method] || this.status === 'off') {
+                return this.saveStatus(this.status);
+            }
+
+            // A method that follows the parent's test mode keeps its own inherited environment, not
+            // the mode it resolves to through the parent, so it still follows the parent afterwards
+            const data = { [this.enabledKey()]: true };
+            const environment = getConfigValue(this.resolvedValues, `${this.method}Environment`);
+            if (overridesInheritedValue(environment)) {
+                data[this.environmentKey()] = environment;
+            }
+
+            return this.persist(data);
         },
 
         // Removes the sales channel's own status (null deletes the values), so it follows "All Sales Channels" again
