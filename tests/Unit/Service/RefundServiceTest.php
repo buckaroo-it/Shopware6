@@ -791,14 +791,17 @@ class RefundServiceTest extends TestCase
         ];
     }
 
-    public function testRefundAllSendsNothingWhenDiscountLinesOutweighTheItems(): void
+    /**
+     * @dataProvider nonPositiveOrderItemsProvider
+     *
+     * @param array<mixed> $orderItems
+     */
+    public function testRefundAllRejectsOrderItemsWithoutPositiveAmount(array $orderItems): void
     {
-        $request = new Request([], ['orderItems' => [
-            ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
-            ['id' => 'discount', 'quantity' => 1, 'totalAmount' => '-10.00'],
-        ]]);
+        $request = new Request([], ['orderItems' => $orderItems]);
         $order = $this->createOrder(100.00);
         $this->mockRefundableOrder('ideal');
+        $this->translator->method('trans')->willReturnArgument(0);
 
         $this->clientService->expects($this->never())->method('get');
         $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
@@ -809,7 +812,28 @@ class RefundServiceTest extends TestCase
             ])
         );
 
-        $this->assertSame([], $result);
+        $this->assertSame([[
+            'status' => false,
+            'message' => 'buckaroo-payment.paylink.invalid_amount',
+        ]], $result);
+    }
+
+    /**
+     * @return array<string, array{array<mixed>}>
+     */
+    public static function nonPositiveOrderItemsProvider(): array
+    {
+        return [
+            'discount lines outweigh the items' => [[
+                ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
+                ['id' => 'discount', 'quantity' => 1, 'totalAmount' => '-10.00'],
+            ]],
+            'every quantity is zero' => [[
+                ['id' => 'item-1', 'quantity' => 0, 'totalAmount' => '0.00'],
+                ['id' => 'item-2', 'quantity' => 0, 'totalAmount' => '0.00'],
+            ]],
+            'no order items' => [[]],
+        ];
     }
 
     public function testGetMaxAmountIgnoresNonNumericTotals(): void
