@@ -26,5 +26,13 @@
             "can_retry": "Vous pouvez compléter le paiement plus tard depuis votre compte ou nous contacter pour obtenir de l'aide.",
             "back_to_shop": "Retour à la boutique"
         }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Malheureusement, une erreur s'est produite lors du traitement de votre demande. Veuillez réessayer.",
+        "missing_order_id": "Identifiant de commande manquant",
+        "missing_transaction": "Transaction de commande introuvable",
+        "refund": {
+            "already_refunded": "Cette commande a déjà été remboursée"
+        }
     }
 }

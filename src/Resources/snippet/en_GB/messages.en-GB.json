@@ -109,6 +109,7 @@
       "moreBanks": "More banks",
       "lessBanks": "Less banks",
       "cancel": "Cancel",
+      "submit": "Submit",
       "scanQr": "Please scan the following qr code"
     },
     "payperemail": {

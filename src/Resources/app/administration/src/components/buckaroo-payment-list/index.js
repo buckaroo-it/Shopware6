@@ -222,7 +222,9 @@ Component.register("buckaroo-payment-list", {
 
                 const byCode = {};
                 paymentMethods.forEach(paymentMethod => {
-                    const code = paymentMethod.customFields?.buckaroo_key;
+                    // customFields only holds the current content language; translated falls back to the system language
+                    const code = paymentMethod.translated?.customFields?.buckaroo_key
+                        ?? paymentMethod.customFields?.buckaroo_key;
                     if (code) {
                         byCode[code] = {
                             id: paymentMethod.id,

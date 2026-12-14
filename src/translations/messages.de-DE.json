@@ -26,5 +26,13 @@
             "can_retry": "Sie können die Zahlung später von Ihrem Konto aus abschließen oder uns für Unterstützung kontaktieren.",
             "back_to_shop": "Zurück zum Shop"
         }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Leider ist ein Fehler bei der Bearbeitung Ihrer Anfrage aufgetreten. Bitte versuchen Sie es erneut.",
+        "missing_order_id": "Fehlende Bestell-ID",
+        "missing_transaction": "Transaktion der Bestellung nicht gefunden",
+        "refund": {
+            "already_refunded": "Diese Bestellung wurde bereits zurückerstattet"
+        }
     }
 }
