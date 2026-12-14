@@ -48,9 +48,8 @@ jobs:
         run: php .github/scripts/check-runtime-symbols.php ~/pkg/BuckarooPayments
 
       # Runs all checkers (PHPStan, eslint, stylelint, Twig), i.e. what the
-      # Store shows as its static code analysis; `--full` is the default since
-      # shopware-cli 0.19 and deprecated. --exclude-formatters skips the
-      # Prettier/PHP-CS-Fixer formatting checks that shopware-cli 0.21 enables
-      # by default, as the plugin uses its own code style (phpcs).
+      # Store shows as its static code analysis, plus the PHP-CS-Fixer and
+      # Prettier formatting checks; `--full` is the default since shopware-cli
+      # 0.19 and deprecated.
       - name: Validate extension
-        run: shopware-cli extension validate --exclude-formatters ~/pkg/BuckarooPayments
+        run: shopware-cli extension validate ~/pkg/BuckarooPayments
