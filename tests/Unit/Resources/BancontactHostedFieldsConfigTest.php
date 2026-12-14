@@ -113,6 +113,7 @@ class BancontactHostedFieldsConfigTest extends TestCase
     /**
      * @dataProvider snippetLocaleProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('snippetLocaleProvider')]
     public function testBancontactLabelsAreTranslated(string $file): void
     {
         /** @var array<string, mixed> $snippets */
@@ -142,6 +143,7 @@ class BancontactHostedFieldsConfigTest extends TestCase
     /**
      * @dataProvider checkoutTemplateProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('checkoutTemplateProvider')]
     public function testCheckoutRendersBancontactFieldsOnlyWithHostedFields(string $template): void
     {
         $content = $this->read($template);

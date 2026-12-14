@@ -29,8 +29,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 class OrderService
 {
     /**
-     * Same key format as Shopware's own cart lock, so an express order and a
-     * regular checkout of the same cart cannot run at the same time.
+     * Same key as Shopware's CartLocker (6.7.1+), so there an express order and a
+     * regular checkout of the same cart cannot run at the same time. Shopware 6.5,
+     * 6.6 and 6.7.0 lock the regular checkout differently or not at all; the lock
+     * then only keeps express requests for one cart apart.
      */
     private const CART_LOCK_PREFIX = 'cart-lock';
 

@@ -40,6 +40,7 @@ class ApplePayPaymentHandlerTest extends TestCase
     /**
      * @dataProvider unusableNamePartProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unusableNamePartProvider')]
     public function testUnusableGivenNameFallsBackToOrderCustomer(mixed $givenName): void
     {
         $payload = $this->getMethodPayload([
@@ -52,6 +53,7 @@ class ApplePayPaymentHandlerTest extends TestCase
     /**
      * @dataProvider unusableNamePartProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unusableNamePartProvider')]
     public function testUnusableFamilyNameFallsBackToOrderCustomer(mixed $familyName): void
     {
         $payload = $this->getMethodPayload([
@@ -64,6 +66,7 @@ class ApplePayPaymentHandlerTest extends TestCase
     /**
      * @dataProvider unusableNamePartProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unusableNamePartProvider')]
     public function testUnusableBillingNameFallsBackToShippingContact(mixed $namePart): void
     {
         $payload = $this->getMethodPayload([
@@ -93,6 +96,7 @@ class ApplePayPaymentHandlerTest extends TestCase
     /**
      * @dataProvider unusableContactProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unusableContactProvider')]
     public function testUnusableContactFallsBackToOrderCustomer(mixed $contact): void
     {
         $payload = $this->getMethodPayload(['billingContact' => $contact]);

@@ -30,6 +30,7 @@ class BancontactPaymentHandlerTest extends TestCase
     /**
      * @dataProvider enabledSettingProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('enabledSettingProvider')]
     public function testHostedFieldsTokenIsPaidWithTheBancontactService(mixed $enabled): void
     {
         $handler = $this->createHandler($enabled);
@@ -57,6 +58,7 @@ class BancontactPaymentHandlerTest extends TestCase
     /**
      * @dataProvider redirectDataBagProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('redirectDataBagProvider')]
     public function testRedirectFlowIsKeptWithoutAUsableToken(RequestDataBag $dataBag): void
     {
         $this->assertRedirectFlow($this->createHandler(true), $dataBag, $this->createContext());
@@ -81,6 +83,7 @@ class BancontactPaymentHandlerTest extends TestCase
     /**
      * @dataProvider disabledSettingProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('disabledSettingProvider')]
     public function testTokenIsIgnoredWhenHostedFieldsAreDisabled(mixed $enabled): void
     {
         $this->assertRedirectFlow(
@@ -115,6 +118,7 @@ class BancontactPaymentHandlerTest extends TestCase
     /**
      * @dataProvider clientHookProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('clientHookProvider')]
     public function testTokenPaymentIsSentThroughTheSdkCreditCardMethod(string $hook): void
     {
         $client = $this->createMock(Client::class);
@@ -127,6 +131,7 @@ class BancontactPaymentHandlerTest extends TestCase
     /**
      * @dataProvider clientHookProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('clientHookProvider')]
     public function testRedirectPaymentKeepsTheBancontactMethod(string $hook): void
     {
         $client = $this->createMock(Client::class);

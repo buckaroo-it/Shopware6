@@ -36,6 +36,8 @@ class RefundService
 
     protected FormatRequestParamService $formatRequestParamService;
 
+    protected RefundPushService $refundPushService;
+
     public function __construct(
         BuckarooTransactionEntityRepository $buckarooTransactionEntityRepository,
         SettingsService $settingsService,
@@ -44,7 +46,8 @@ class RefundService
         StateTransitionService $stateTransitionService,
         TranslatorInterface $translator,
         ClientService $clientService,
-        FormatRequestParamService $formatRequestParamService
+        FormatRequestParamService $formatRequestParamService,
+        RefundPushService $refundPushService
     ) {
         $this->buckarooTransactionEntityRepository = $buckarooTransactionEntityRepository;
         $this->transactionService = $transactionService;
@@ -54,6 +57,7 @@ class RefundService
         $this->translator = $translator;
         $this->clientService = $clientService;
         $this->formatRequestParamService = $formatRequestParamService;
+        $this->refundPushService = $refundPushService;
     }
 
     public function refundAll(
@@ -92,6 +96,13 @@ class RefundService
             $orderItems,
             $request->get('customRefundAmount'),
         );
+
+        if ($amountRemaining <= 0) {
+            return [[
+                'status' => false,
+                'message' => $this->translator->trans("buckaroo-payment.paylink.invalid_amount")
+            ]];
+        }
 
         $responses = [];
         foreach ($transactionsToRefund as $item) {
@@ -258,7 +269,7 @@ class RefundService
         if ($response->isSuccess()) {
             $status      = ($amount < $order->getAmountTotal()) ? 'partial_refunded' : 'refunded';
             $this->stateTransitionService->transitionPaymentState($status, $transaction->getId(), $context);
-            $this->transactionService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
+            $this->refundPushService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
 
             // updating refunded items in transaction
             if (count($orderItems)) {
@@ -503,7 +514,7 @@ class RefundService
         if (!isset($customFields['originalTransactionKey'])) {
             return [
                 'status' => false,
-                'message' => $this->translator->trans("buckaroo-payment.general_error")
+                'message' => $this->translator->trans("buckaroo-payment.general_request_error")
             ];
         }
         return null;
@@ -574,7 +585,8 @@ class RefundService
     }
 
     /**
-     * Every order item must carry a numeric, non-negative total amount
+     * Every order item must carry a numeric total amount. Discount lines carry a
+     * negative total and lower the refund amount.
      *
      * @param array<mixed> $orderItems
      *
@@ -586,8 +598,7 @@ class RefundService
             if (
                 !is_array($orderItem) ||
                 !isset($orderItem['totalAmount']) ||
-                !is_numeric($orderItem['totalAmount']) ||
-                (float)$orderItem['totalAmount'] < 0
+                !is_numeric($orderItem['totalAmount'])
             ) {
                 return false;
             }

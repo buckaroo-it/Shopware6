@@ -7,6 +7,7 @@ namespace Buckaroo\Shopware6\Tests\Unit\Service;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Buckaroo\Shopware6\Service\RefundService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
 use Buckaroo\Shopware6\Service\SettingsService;
@@ -55,6 +56,9 @@ class RefundServiceTest extends TestCase
     /** @var FormatRequestParamService&MockObject */
     private FormatRequestParamService $formatRequestParamService;
 
+    /** @var RefundPushService&MockObject */
+    private RefundPushService $refundPushService;
+
     /** @var object Context mock */
     private $context;
 
@@ -68,6 +72,7 @@ class RefundServiceTest extends TestCase
         $this->translator = $this->createMock(TranslatorInterface::class);
         $this->clientService = $this->createMock(ClientService::class);
         $this->formatRequestParamService = $this->createMock(FormatRequestParamService::class);
+        $this->refundPushService = $this->createMock(RefundPushService::class);
         // Mock Context - bootstrap handles PHP 8.2 compatibility
         $this->context = $this->createMock(\Shopware\Core\Framework\Context::class);
 
@@ -79,7 +84,8 @@ class RefundServiceTest extends TestCase
             $this->stateTransitionService,
             $this->translator,
             $this->clientService,
-            $this->formatRequestParamService
+            $this->formatRequestParamService,
+            $this->refundPushService
         );
     }
 
@@ -258,7 +264,7 @@ class RefundServiceTest extends TestCase
 
         $this->translator
             ->method('trans')
-            ->with('buckaroo-payment.general_error')
+            ->with('buckaroo-payment.general_request_error')
             ->willReturn('General error');
 
         // Act
@@ -411,6 +417,40 @@ class RefundServiceTest extends TestCase
 
         // Assert
         $this->assertCount(1, $result);
+        $this->assertTrue($result[0]['status']);
+    }
+
+    /**
+     * The refund status is saved on the order transaction under the lock the refund pushes
+     * of the same payment use, so the save cannot undo a refunded total a push just wrote.
+     */
+    public function testSuccessfulRefundSavesItsStatusUnderTheRefundPushLock(): void
+    {
+        $request = new Request([], [
+            'orderItems' => [],
+            'customRefundAmount' => 50.00
+        ]);
+        $order = $this->createOrder(100.00);
+
+        $this->transactionService->method('isBuckarooPaymentMethod')->willReturn(true);
+        $this->transactionService->method('getCustomFields')->willReturn([
+            'serviceName' => 'ideal',
+            'canRefund' => 1,
+            'refunded' => 0,
+            'originalTransactionKey' => 'abc123'
+        ]);
+        $this->transactionService->expects($this->never())->method('saveTransactionData');
+
+        $this->refundPushService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with($this->isType('string'), $this->context, ['partial_refunded' => 1]);
+
+        $this->setupSuccessfulRefund($order, 50.00);
+
+        $result = $this->refundService->refundAll($request, $order, $this->context, [
+            ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+        ]);
+
         $this->assertTrue($result[0]['status']);
     }
 
@@ -701,6 +741,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider invalidOrderItemProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidOrderItemProvider')]
     public function testRefundAllRejectsOrderItemWithInvalidTotalAmount(mixed $orderItem): void
     {
         $request = new Request([], ['orderItems' => [
@@ -733,8 +774,6 @@ class RefundServiceTest extends TestCase
     {
         return [
             'non-numeric string' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => 'abc']],
-            'negative number' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => -5]],
-            'negative numeric string' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => '-5.00']],
             'null' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => null]],
             'array' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => ['10.00']]],
             'object' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => new \stdClass()]],
@@ -746,6 +785,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider validTotalAmountProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validTotalAmountProvider')]
     public function testRefundAllUsesNumericOrderItemTotals(mixed $totalAmount, float $expectedAmount): void
     {
         $request = new Request([], ['orderItems' => [
@@ -788,6 +828,54 @@ class RefundServiceTest extends TestCase
             'integer' => [5, 15.10],
             'float' => [5.25, 15.35],
             'zero' => ['0.00', 10.10],
+            'discount line as number' => [-5, 5.10],
+            'discount line as numeric string' => ['-5.00', 5.10],
+        ];
+    }
+
+    /**
+     * @dataProvider nonPositiveOrderItemsProvider
+     *
+     * @param array<mixed> $orderItems
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonPositiveOrderItemsProvider')]
+    public function testRefundAllRejectsOrderItemsWithoutPositiveAmount(array $orderItems): void
+    {
+        $request = new Request([], ['orderItems' => $orderItems]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('ideal');
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $this->clientService->expects($this->never())->method('get');
+        $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertSame([[
+            'status' => false,
+            'message' => 'buckaroo-payment.paylink.invalid_amount',
+        ]], $result);
+    }
+
+    /**
+     * @return array<string, array{array<mixed>}>
+     */
+    public static function nonPositiveOrderItemsProvider(): array
+    {
+        return [
+            'discount lines outweigh the items' => [[
+                ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
+                ['id' => 'discount', 'quantity' => 1, 'totalAmount' => '-10.00'],
+            ]],
+            'every quantity is zero' => [[
+                ['id' => 'item-1', 'quantity' => 0, 'totalAmount' => '0.00'],
+                ['id' => 'item-2', 'quantity' => 0, 'totalAmount' => '0.00'],
+            ]],
+            'no order items' => [[]],
         ];
     }
 
@@ -808,6 +896,7 @@ class RefundServiceTest extends TestCase
      *
      * @param array<string, mixed> $transaction
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteTransactionProvider')]
     public function testRefundAllReturnsErrorForIncompleteTransaction(string $serviceName, array $transaction): void
     {
         $request = new Request([], ['orderItems' => [], 'customRefundAmount' => 50.00]);
@@ -907,6 +996,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider klarnaServiceProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('klarnaServiceProvider')]
     public function testKlarnaRefundSendsTheSelectedOrderLines(string $serviceName): void
     {
         $payload = $this->refundAndGetSentPayload($serviceName, [
