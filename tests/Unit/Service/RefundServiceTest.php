@@ -7,9 +7,11 @@ namespace Buckaroo\Shopware6\Tests\Unit\Service;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Buckaroo\Shopware6\Service\RefundService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
 use Buckaroo\Shopware6\Service\SettingsService;
+use Buckaroo\Shopware6\Service\FormatRequestParamService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\Buckaroo\ClientService;
 use Buckaroo\Shopware6\Buckaroo\Client;
@@ -22,9 +24,12 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionColl
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Buckaroo\Shopware6\Tests\Unit\TestHelper\ContextStub;
+use Buckaroo\Shopware6\Tests\Unit\TestHelper\PhpNoticeGuard;
 
 class RefundServiceTest extends TestCase
 {
+    use PhpNoticeGuard;
+
     private RefundService $refundService;
 
     /** @var BuckarooTransactionEntityRepository&MockObject */
@@ -48,6 +53,12 @@ class RefundServiceTest extends TestCase
     /** @var ClientService&MockObject */
     private ClientService $clientService;
 
+    /** @var FormatRequestParamService&MockObject */
+    private FormatRequestParamService $formatRequestParamService;
+
+    /** @var RefundPushService&MockObject */
+    private RefundPushService $refundPushService;
+
     /** @var object Context mock */
     private $context;
 
@@ -60,6 +71,8 @@ class RefundServiceTest extends TestCase
         $this->stateTransitionService = $this->createMock(StateTransitionService::class);
         $this->translator = $this->createMock(TranslatorInterface::class);
         $this->clientService = $this->createMock(ClientService::class);
+        $this->formatRequestParamService = $this->createMock(FormatRequestParamService::class);
+        $this->refundPushService = $this->createMock(RefundPushService::class);
         // Mock Context - bootstrap handles PHP 8.2 compatibility
         $this->context = $this->createMock(\Shopware\Core\Framework\Context::class);
 
@@ -70,7 +83,9 @@ class RefundServiceTest extends TestCase
             $this->urlService,
             $this->stateTransitionService,
             $this->translator,
-            $this->clientService
+            $this->clientService,
+            $this->formatRequestParamService,
+            $this->refundPushService
         );
     }
 
@@ -249,7 +264,7 @@ class RefundServiceTest extends TestCase
 
         $this->translator
             ->method('trans')
-            ->with('buckaroo-payment.general_error')
+            ->with('buckaroo-payment.general_request_error')
             ->willReturn('General error');
 
         // Act
@@ -402,6 +417,40 @@ class RefundServiceTest extends TestCase
 
         // Assert
         $this->assertCount(1, $result);
+        $this->assertTrue($result[0]['status']);
+    }
+
+    /**
+     * The refund status is saved on the order transaction under the lock the refund pushes
+     * of the same payment use, so the save cannot undo a refunded total a push just wrote.
+     */
+    public function testSuccessfulRefundSavesItsStatusUnderTheRefundPushLock(): void
+    {
+        $request = new Request([], [
+            'orderItems' => [],
+            'customRefundAmount' => 50.00
+        ]);
+        $order = $this->createOrder(100.00);
+
+        $this->transactionService->method('isBuckarooPaymentMethod')->willReturn(true);
+        $this->transactionService->method('getCustomFields')->willReturn([
+            'serviceName' => 'ideal',
+            'canRefund' => 1,
+            'refunded' => 0,
+            'originalTransactionKey' => 'abc123'
+        ]);
+        $this->transactionService->expects($this->never())->method('saveTransactionData');
+
+        $this->refundPushService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with($this->isType('string'), $this->context, ['partial_refunded' => 1]);
+
+        $this->setupSuccessfulRefund($order, 50.00);
+
+        $result = $this->refundService->refundAll($request, $order, $this->context, [
+            ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+        ]);
+
         $this->assertTrue($result[0]['status']);
     }
 
@@ -689,7 +738,445 @@ class RefundServiceTest extends TestCase
         $this->assertTrue($result[0]['status']);
     }
 
+    /**
+     * @dataProvider invalidOrderItemProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidOrderItemProvider')]
+    public function testRefundAllRejectsOrderItemWithInvalidTotalAmount(mixed $orderItem): void
+    {
+        $request = new Request([], ['orderItems' => [
+            ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
+            $orderItem,
+        ]]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('ideal');
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $this->clientService->expects($this->never())->method('get');
+        $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertSame([[
+            'status' => false,
+            'message' => 'buckaroo-payment.paylink.invalid_amount',
+        ]], $result);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidOrderItemProvider(): array
+    {
+        return [
+            'non-numeric string' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => 'abc']],
+            'null' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => null]],
+            'array' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => ['10.00']]],
+            'object' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => new \stdClass()]],
+            'missing' => [['id' => 'item-2', 'quantity' => 1]],
+            'item is not an array' => ['item-2'],
+        ];
+    }
+
+    /**
+     * @dataProvider validTotalAmountProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validTotalAmountProvider')]
+    public function testRefundAllUsesNumericOrderItemTotals(mixed $totalAmount, float $expectedAmount): void
+    {
+        $request = new Request([], ['orderItems' => [
+            ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.10'],
+            ['id' => 'item-2', 'quantity' => 1, 'totalAmount' => $totalAmount],
+        ]]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('ideal');
+
+        $payloads = [];
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnCallback(
+            function (array $payload) use (&$payloads, $client) {
+                $payloads[] = $payload;
+                return $client;
+            }
+        );
+        $this->clientService->expects($this->once())->method('get')->willReturn($client);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result[0]['status']);
+        $this->assertCount(1, $payloads);
+        $this->assertEqualsWithDelta($expectedAmount, $payloads[0]['amountCredit'], 0.00001);
+    }
+
+    /**
+     * @return array<string, array{mixed, float}>
+     */
+    public static function validTotalAmountProvider(): array
+    {
+        return [
+            'numeric string' => ['5.25', 15.35],
+            'integer' => [5, 15.10],
+            'float' => [5.25, 15.35],
+            'zero' => ['0.00', 10.10],
+            'discount line as number' => [-5, 5.10],
+            'discount line as numeric string' => ['-5.00', 5.10],
+        ];
+    }
+
+    /**
+     * @dataProvider nonPositiveOrderItemsProvider
+     *
+     * @param array<mixed> $orderItems
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonPositiveOrderItemsProvider')]
+    public function testRefundAllRejectsOrderItemsWithoutPositiveAmount(array $orderItems): void
+    {
+        $request = new Request([], ['orderItems' => $orderItems]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('ideal');
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $this->clientService->expects($this->never())->method('get');
+        $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertSame([[
+            'status' => false,
+            'message' => 'buckaroo-payment.paylink.invalid_amount',
+        ]], $result);
+    }
+
+    /**
+     * @return array<string, array{array<mixed>}>
+     */
+    public static function nonPositiveOrderItemsProvider(): array
+    {
+        return [
+            'discount lines outweigh the items' => [[
+                ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
+                ['id' => 'discount', 'quantity' => 1, 'totalAmount' => '-10.00'],
+            ]],
+            'every quantity is zero' => [[
+                ['id' => 'item-1', 'quantity' => 0, 'totalAmount' => '0.00'],
+                ['id' => 'item-2', 'quantity' => 0, 'totalAmount' => '0.00'],
+            ]],
+            'no order items' => [[]],
+        ];
+    }
+
+    public function testGetMaxAmountIgnoresNonNumericTotals(): void
+    {
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->getMaxAmount(
+                [['totalAmount' => 'abc'], ['totalAmount' => ['1']], 'item', ['totalAmount' => '5.50']],
+                null
+            )
+        );
+
+        $this->assertSame(5.5, $result);
+    }
+
+    /**
+     * @dataProvider incompleteTransactionProvider
+     *
+     * @param array<string, mixed> $transaction
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteTransactionProvider')]
+    public function testRefundAllReturnsErrorForIncompleteTransaction(string $serviceName, array $transaction): void
+    {
+        $request = new Request([], ['orderItems' => [], 'customRefundAmount' => 50.00]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder($serviceName);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $this->clientService->expects($this->never())->method('get');
+        $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [$transaction])
+        );
+
+        $this->assertSame([[
+            'status' => false,
+            'message' => 'buckaroo-payment.missing_transaction',
+        ]], $result);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function incompleteTransactionProvider(): array
+    {
+        return [
+            'missing transactions' => ['ideal', ['id' => 'trx-1', 'amount' => 50.00]],
+            'empty transactions' => ['ideal', ['id' => 'trx-1', 'amount' => 50.00, 'transactions' => '']],
+            'array transactions' => ['ideal', ['id' => 'trx-1', 'amount' => 50.00, 'transactions' => ['TRX123']]],
+            'missing id' => ['ideal', ['amount' => 50.00, 'transactions' => 'TRX123']],
+            'missing transactions and method' => ['paybybank', ['id' => 'trx-1', 'amount' => 50.00]],
+        ];
+    }
+
+    public function testPayByBankRefundWithoutTransactionMethodKeepsPayByBank(): void
+    {
+        $request = new Request([], ['orderItems' => [], 'customRefundAmount' => 50.00]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('paybybank');
+
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnSelf();
+        $client->expects($this->never())->method('setPaymentCode');
+        $this->clientService->expects($this->once())->method('get')->with('paybybank')->willReturn($client);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 50.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result[0]['status']);
+    }
+
+    public function testPayByBankRefundOfIdealTransactionUsesIdeal(): void
+    {
+        $request = new Request([], ['orderItems' => [], 'customRefundAmount' => 50.00]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('paybybank');
+
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnSelf();
+        $client->expects($this->once())->method('setPaymentCode')->with('ideal')->willReturnSelf();
+        $this->clientService->method('get')->willReturn($client);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 50.00, 'transactions' => 'TRX123', 'transaction_method' => 'ideal'],
+            ])
+        );
+
+        $this->assertTrue($result[0]['status']);
+    }
+
+    public function testGetConfigCodeThrowsExceptionWhenServiceNameMissing(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Service name is not a string');
+
+        $this->withoutPhpNotices(fn () => $this->refundService->getConfigCode([]));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function klarnaServiceProvider(): array
+    {
+        return [
+            'klarna kp' => ['klarnakp'],
+            'klarna mor' => ['klarna'],
+        ];
+    }
+
+    /**
+     * @dataProvider klarnaServiceProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('klarnaServiceProvider')]
+    public function testKlarnaRefundSendsTheSelectedOrderLines(string $serviceName): void
+    {
+        $payload = $this->refundAndGetSentPayload($serviceName, [
+            $this->adminItem('line-item-a', 2, '20.00'),
+            $this->adminItem('shipping', 1, '4.95'),
+            $this->adminItem('buckarooFee', 1, '1.50'),
+        ], 26.45);
+
+        $this->assertSame([
+            ['identifier' => 'line-item-a', 'quantity' => 2],
+            ['identifier' => 'Shipping', 'quantity' => 1],
+            ['identifier' => 'BuckarooFee', 'quantity' => 1],
+        ], $payload['articles']);
+        $this->assertSame(26.45, $payload['amountCredit']);
+    }
+
+    public function testKlarnaPartialRefundSendsOnlyTheSelectedQuantities(): void
+    {
+        $payload = $this->refundAndGetSentPayload('klarnakp', [
+            $this->adminItem('line-item-a', 1, '10.00'),
+            $this->adminItem('line-item-b', 0, '0.00'),
+            $this->adminItem('shipping', 0, '0.00'),
+            $this->adminItem('buckarooFee', 0, '0.00'),
+        ], 10.00);
+
+        $this->assertSame([
+            ['identifier' => 'line-item-a', 'quantity' => 1],
+        ], $payload['articles']);
+    }
+
+    public function testKlarnaRefundSkipsZeroValueLines(): void
+    {
+        $payload = $this->refundAndGetSentPayload('klarnakp', [
+            $this->adminItem('line-item-a', 2, '20.00'),
+            $this->adminItem('free-gift', 1, '0.00'),
+        ], 20.00, ['free-gift' => 0.0]);
+
+        $this->assertSame([
+            ['identifier' => 'line-item-a', 'quantity' => 2],
+        ], $payload['articles']);
+    }
+
+    public function testKlarnaRefundOfACustomAmountSendsNoArticles(): void
+    {
+        $payload = $this->refundAndGetSentPayload('klarnakp', [
+            $this->adminItem('line-item-a', 2, '20.00'),
+        ], 20.00, [], 5.00);
+
+        $this->assertArrayNotHasKey('articles', $payload);
+        $this->assertSame(5.0, $payload['amountCredit']);
+    }
+
+    public function testKlarnaRefundIgnoresLinesThatAreNotOnTheOrder(): void
+    {
+        $payload = $this->refundAndGetSentPayload('klarnakp', [
+            $this->adminItem('unknown-line', 1, '10.00'),
+        ], 10.00);
+
+        $this->assertArrayNotHasKey('articles', $payload);
+    }
+
+    public function testAfterpayRefundKeepsItsSingleRefundArticle(): void
+    {
+        $payload = $this->refundAndGetSentPayload('afterpay', [
+            $this->adminItem('line-item-a', 2, '20.00'),
+        ], 20.00);
+
+        $this->assertSame([[
+            'refundType' => 'Return',
+            'identifier' => 1,
+            'description' => 'Refund',
+            'quantity' => 1,
+            'price' => 20.0,
+            'vatPercentage' => 0,
+        ]], $payload['articles']);
+    }
+
     // Helper methods
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function adminItem(string $id, int $quantity, string $totalAmount): array
+    {
+        return ['id' => $id, 'name' => $id, 'quantity' => $quantity, 'totalAmount' => $totalAmount];
+    }
+
+    /**
+     * Refund an order whose lines are: line-item-a (10.00 x2), line-item-b (5.00 x1),
+     * Shipping (4.95), BuckarooFee (1.50), and returns the payload sent to the client.
+     *
+     * @param array<int, array<string, mixed>> $orderItems
+     * @param array<string, float> $extraLines extra order lines (id => unit price)
+     *
+     * @return array<string, mixed>
+     */
+    private function refundAndGetSentPayload(
+        string $serviceName,
+        array $orderItems,
+        float $transactionAmount,
+        array $extraLines = [],
+        float $customRefundAmount = 0
+    ): array {
+        $request = new Request([], ['orderItems' => $orderItems, 'customRefundAmount' => $customRefundAmount]);
+        $order = $this->createOrder(31.45);
+        $this->mockRefundableOrder($serviceName);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $lines = [
+            $this->orderLine('line-item-a', 'line-item-a', 2, 10.00),
+            $this->orderLine('line-item-b', 'line-item-b', 1, 5.00),
+            $this->orderLine('shipping', 'Shipping', 1, 4.95),
+            $this->orderLine('buckarooFee', 'BuckarooFee', 1, 1.50),
+        ];
+        foreach ($extraLines as $id => $unitPrice) {
+            $lines[] = $this->orderLine($id, $id, 1, $unitPrice);
+        }
+        $this->formatRequestParamService->method('getOrderLinesArray')->willReturn($lines);
+
+        $payload = null;
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnCallback(
+            function (array $sent) use (&$payload, $client) {
+                $payload = $sent;
+                return $client;
+            }
+        );
+        $this->clientService->method('get')->with($serviceName)->willReturn($client);
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => $transactionAmount, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertTrue($result[0]['status']);
+        $this->assertIsArray($payload);
+
+        return $payload;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function orderLine(string $id, string $sku, int $quantity, float $unitPrice): array
+    {
+        return [
+            'id' => $id,
+            'sku' => $sku,
+            'quantity' => $quantity,
+            'unitPrice' => ['currency' => 'EUR', 'value' => number_format($unitPrice, 2, '.', '')],
+        ];
+    }
+
+    private function mockRefundableOrder(string $serviceName): void
+    {
+        $this->transactionService->method('isBuckarooPaymentMethod')->willReturn(true);
+        $this->transactionService->method('getCustomFields')->willReturn([
+            'serviceName' => $serviceName,
+            'canRefund' => 1,
+            'refunded' => 0,
+            'originalTransactionKey' => 'abc123',
+        ]);
+        $this->settingsService->method('getParsedLabel')->willReturn('Refund');
+    }
+
+    /**
+     * @return Client&MockObject
+     */
+    private function mockClient(bool $success): Client
+    {
+        $client = $this->createMock(Client::class);
+        $client->method('setAction')->willReturnSelf();
+
+        $response = $this->createMock(ClientResponseInterface::class);
+        $response->method('isSuccess')->willReturn($success);
+        $client->method('execute')->willReturn($response);
+
+        return $client;
+    }
 
     private function createOrder(float $amount): OrderEntity
     {

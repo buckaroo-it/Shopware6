@@ -35,7 +35,6 @@
     },
     "checkout": {
       "idealFastCheckoutButtonLabel": "iDEAL Snel bestellen",
-      "financialWarning": "Je dient minimaal 18+ te zijn om deze dienst te gebruiken. Als je op tijd betaalt, voorkom je extra kosten en zorg je dat je in de toekomst nogmaals gebruik kunt maken van de diensten van %method%. Door verder te gaan, accepteer je de Algemene Voorwaarden en bevestig je dat je de Privacyverklaring en Cookieverklaring hebt gelezen.",
       "CustomerEmail": "E-mail",
       "CustomerFirstName": "Voornaam",
       "CustomerLastName": "Achternaam",
@@ -91,6 +90,11 @@
         "selectYear": "Selecteer een Jaar",
         "securityCode": "CVC/VV"
       },
+      "bancontactmrcash": {
+        "cardholder": "Naam op kaart",
+        "cardNumber": "Kaartnummer",
+        "expiration": "Vervaldatum"
+      },
       "Coc": "KvK-nummer:",
       "CocPlaceholder": "KvK-nummer",
       "buckarooMobileCocError": "KvK-nummer is verplicht",
@@ -101,6 +105,7 @@
       "moreBanks": "Toon meer banken",
       "lessBanks": "Toon minder banken",
       "cancel": "Annuleren",
+      "submit": "Bevestigen",
       "scanQr": "Scan alstublieft de volgende QR-code"
     }
   },

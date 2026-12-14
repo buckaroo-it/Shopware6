@@ -166,9 +166,12 @@ Component.register('buckaroo-payment-detail', {
         createdComponent() {
             const orderId = this.$route.params.id;
 
-            this.systemConfigApiService.getValues('BuckarooPayments.config', null)
+            const configLoaded = this.systemConfigApiService.getValues('BuckarooPayments.config', null)
             .then(values => {
                 this.config = values;
+            })
+            .catch((errorResponse) => {
+                console.error('errorResponse', errorResponse);
             });
 
             const orderRepository = this.repositoryFactory.create('order');
@@ -180,14 +183,16 @@ Component.register('buckaroo-payment-detail', {
 
             orderCriteria.getAssociation('transactions').addSorting(Criteria.sort('createdAt'));
 
-            orderRepository.get(orderId, Context.api, orderCriteria).then((order) => {
+            Promise.all([
+                orderRepository.get(orderId, Context.api, orderCriteria),
+                configLoaded
+            ]).then(([order]) => {
                 this.checkedIsAuthorized(order);
-                const buckarooKey = order.transactions &&
-                    order.transactions.last().paymentMethod &&
-                    order.transactions.last().paymentMethod.customFields &&
-                    order.transactions.last().paymentMethod.customFields.buckaroo_key
-                        ? order.transactions.last().paymentMethod.customFields.buckaroo_key.toLowerCase()
-                        : '';
+                // customFields only holds the current content language; translated falls back to the system language
+                const paymentMethod = order.transactions?.last()?.paymentMethod;
+                const rawBuckarooKey = paymentMethod?.translated?.customFields?.buckaroo_key
+                    ?? paymentMethod?.customFields?.buckaroo_key;
+                const buckarooKey = typeof rawBuckarooKey === 'string' ? rawBuckarooKey.toLowerCase() : '';
 
                 this.isCapturePossible = !!buckarooKey &&
                     (['klarnakp', 'billink', 'afterpay', 'klarna', 'wero'].includes(buckarooKey) || this.isAfterpayCapturePossible(order));
@@ -264,7 +269,7 @@ Component.register('buckaroo-payment-detail', {
         },
 
         isAfterpayCapturePossible(order) {
-            return order.customFields.buckaroo_is_authorize === true;
+            return order?.customFields?.buckaroo_is_authorize === true;
         },
 
         checkedIsAuthorized(order) {

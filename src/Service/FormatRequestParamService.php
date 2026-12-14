@@ -447,7 +447,9 @@ class FormatRequestParamService
             return 0.0;
         }
 
+        // Above 1, as $vatPercentage is positive
         $divider = 1 + ($vatPercentage / 100);
+
         $netAmount = $grossAmount / $divider;
         return round($grossAmount - $netAmount, 2);
     }

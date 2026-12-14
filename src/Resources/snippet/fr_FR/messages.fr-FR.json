@@ -32,7 +32,6 @@
     },
     "checkout": {
       "idealFastCheckoutButtonLabel": "Paiement express iDEAL - Snel bestellen",
-      "financialWarning": "Je dient minimaal 18+ te zijn om deze dienst te gebruiken. Als je op tijd betaalt, voorkom je extra kosten en zorg je dat je in de toekomst nogmaals gebruik kunt maken van de diensten van %method%. Door verder te gaan, accepteer je de Algemene Voorwaarden en bevestig je dat je de Privacyverklaring en Cookieverklaring hebt gelezen.",
       "CustomerEmail": "E-mail",
       "CustomerFirstName": "Prénom de facturation",
       "CustomerLastName": "Nom de famille de facturation",
@@ -88,6 +87,11 @@
         "selectYear": "Sélectionnez une année",
         "securityCode": "CVC/VV"
       },
+      "bancontactmrcash": {
+        "cardholder": "Nom sur la carte",
+        "cardNumber": "Numéro de carte",
+        "expiration": "Date d'expiration"
+      },
       "Coc": "Numéro de CCI:",
       "CocPlaceholder": "Numéro de CCI",
       "buckarooMobileCocError": "Le numéro de CCI est requis",
@@ -98,6 +102,7 @@
       "moreBanks": "Plus de banques",
       "lessBanks": "Moins de banques",
       "cancel": "Annuler",
+      "submit": "Valider",
       "scanQr": "Veuillez scanner le code QR suivant"
     }
   },

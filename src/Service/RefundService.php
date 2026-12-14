@@ -34,6 +34,10 @@ class RefundService
 
     protected ClientService $clientService;
 
+    protected FormatRequestParamService $formatRequestParamService;
+
+    protected RefundPushService $refundPushService;
+
     public function __construct(
         BuckarooTransactionEntityRepository $buckarooTransactionEntityRepository,
         SettingsService $settingsService,
@@ -41,7 +45,9 @@ class RefundService
         UrlService $urlService,
         StateTransitionService $stateTransitionService,
         TranslatorInterface $translator,
-        ClientService $clientService
+        ClientService $clientService,
+        FormatRequestParamService $formatRequestParamService,
+        RefundPushService $refundPushService
     ) {
         $this->buckarooTransactionEntityRepository = $buckarooTransactionEntityRepository;
         $this->transactionService = $transactionService;
@@ -50,6 +56,8 @@ class RefundService
         $this->stateTransitionService = $stateTransitionService;
         $this->translator = $translator;
         $this->clientService = $clientService;
+        $this->formatRequestParamService = $formatRequestParamService;
+        $this->refundPushService = $refundPushService;
     }
 
     public function refundAll(
@@ -77,10 +85,24 @@ class RefundService
             return [$validationErrors];
         }
 
+        if (!$this->hasValidItemAmounts($orderItems)) {
+            return [[
+                'status' => false,
+                'message' => $this->translator->trans("buckaroo-payment.paylink.invalid_amount")
+            ]];
+        }
+
         $amountRemaining = $this->getMaxAmount(
             $orderItems,
             $request->get('customRefundAmount'),
         );
+
+        if ($amountRemaining <= 0) {
+            return [[
+                'status' => false,
+                'message' => $this->translator->trans("buckaroo-payment.paylink.invalid_amount")
+            ]];
+        }
 
         $responses = [];
         foreach ($transactionsToRefund as $item) {
@@ -155,6 +177,19 @@ class RefundService
         string $configCode,
         array $orderItems
     ): ?array {
+        $transactionKey = $transaction['transactions'] ?? null;
+        $transactionId = $transaction['id'] ?? null;
+
+        if (
+            !is_scalar($transactionKey) || (string)$transactionKey === '' ||
+            !is_scalar($transactionId) || (string)$transactionId === ''
+        ) {
+            return [
+                'status' => false,
+                'message' => $this->translator->trans("buckaroo-payment.missing_transaction")
+            ];
+        }
+
         $client = $this->getClient(
             $configCode,
             $order->getSalesChannelId()
@@ -166,13 +201,15 @@ class RefundService
                         $request,
                         $order,
                         $context,
-                        $transaction['transactions'],
+                        $transactionKey,
                         $amount
                     ),
                     $this->getMethodPayload(
+                        $order,
                         $amount,
                         $configCode,
-                        $transaction
+                        $transaction,
+                        $orderItems
                     )
                 )
             );
@@ -186,8 +223,8 @@ class RefundService
         }
 
         //Override payByBank if transaction was made with ideal
-        if ($configCode === 'paybybank' && $transaction['transaction_method'] === 'ideal') {
-            $client->setPaymentCode($transaction['transaction_method']);
+        if ($configCode === 'paybybank' && ($transaction['transaction_method'] ?? null) === 'ideal') {
+            $client->setPaymentCode('ideal');
         }
 
 
@@ -196,7 +233,7 @@ class RefundService
             $order,
             $context,
             $orderItems,
-            $transaction['id'],
+            $transactionId,
             $amount
         );
     }
@@ -232,7 +269,7 @@ class RefundService
         if ($response->isSuccess()) {
             $status      = ($amount < $order->getAmountTotal()) ? 'partial_refunded' : 'refunded';
             $this->stateTransitionService->transitionPaymentState($status, $transaction->getId(), $context);
-            $this->transactionService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
+            $this->refundPushService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
 
             // updating refunded items in transaction
             if (count($orderItems)) {
@@ -385,25 +422,35 @@ class RefundService
     /**
      * Get method specific payloads
      *
+     * @param OrderEntity $order
      * @param float $amount
      * @param string $configCode
-     * @param array $transaction
+     * @param array<mixed> $transaction
+     * @param array<mixed> $orderItems
      *
      * @return array<mixed>
      */
     private function getMethodPayload(
+        OrderEntity $order,
         float $amount,
         string $configCode,
-        array $transaction
+        array $transaction,
+        array $orderItems
     ): array {
+        $salesChannelId = $order->getSalesChannelId();
+
         if (
             $configCode === "afterpay" &&
-            $this->settingsService->getSetting('afterpayEnabledold') === true
+            $this->settingsService->getSetting('afterpayEnabledold', $salesChannelId) === true
         ) {
             return $this->getRefundRequestArticlesForAfterpayOld($amount);
         }
 
-        if (in_array($configCode, ["afterpay", "Billink", "klarnakp", "klarna"])) {
+        if (in_array($configCode, ["klarnakp", "klarna"])) {
+            return $this->getKlarnaRefundArticles($order, $configCode, $orderItems, $amount);
+        }
+
+        if (in_array($configCode, ["afterpay", "Billink"])) {
             return $this->getRefundArticleData($amount);
         }
 
@@ -467,7 +514,7 @@ class RefundService
         if (!isset($customFields['originalTransactionKey'])) {
             return [
                 'status' => false,
-                'message' => $this->translator->trans("buckaroo-payment.general_error")
+                'message' => $this->translator->trans("buckaroo-payment.general_request_error")
             ];
         }
         return null;
@@ -524,13 +571,39 @@ class RefundService
         } else {
             if (!empty($orderItems)) {
                 foreach ($orderItems as $orderItem) {
-                    if (isset($orderItem['totalAmount'])) {
-                        $amount = $amount + $orderItem['totalAmount'];
+                    if (
+                        is_array($orderItem) &&
+                        isset($orderItem['totalAmount']) &&
+                        is_numeric($orderItem['totalAmount'])
+                    ) {
+                        $amount = $amount + (float)$orderItem['totalAmount'];
                     }
                 }
             }
         }
         return $amount;
+    }
+
+    /**
+     * Every order item must carry a numeric total amount. Discount lines carry a
+     * negative total and lower the refund amount.
+     *
+     * @param array<mixed> $orderItems
+     *
+     * @return bool
+     */
+    private function hasValidItemAmounts(array $orderItems): bool
+    {
+        foreach ($orderItems as $orderItem) {
+            if (
+                !is_array($orderItem) ||
+                !isset($orderItem['totalAmount']) ||
+                !is_numeric($orderItem['totalAmount'])
+            ) {
+                return false;
+            }
+        }
+        return true;
     }
 
 
@@ -542,10 +615,82 @@ class RefundService
     public function getConfigCode(
         array $customFields
     ): string {
-        if (!is_string($customFields['serviceName'])) {
+        $serviceName = $customFields['serviceName'] ?? null;
+        if (!is_string($serviceName)) {
             throw new \InvalidArgumentException('Service name is not a string');
         }
-        return $customFields['serviceName'];
+        return $serviceName;
+    }
+
+    /**
+     * Klarna refunds name the captured order lines (article number and quantity).
+     * When the refund amount does not match the selected lines (custom amount, or an
+     * amount spread over several transactions) an amount-only refund is sent instead.
+     *
+     * @param OrderEntity $order
+     * @param string $configCode
+     * @param array<mixed> $orderItems
+     * @param float $amount
+     *
+     * @return array<mixed>
+     */
+    private function getKlarnaRefundArticles(
+        OrderEntity $order,
+        string $configCode,
+        array $orderItems,
+        float $amount
+    ): array {
+        $orderLines = [];
+        foreach ($this->formatRequestParamService->getOrderLinesArray($order, $configCode) as $line) {
+            if (is_array($line) && isset($line['id']) && is_scalar($line['id'])) {
+                $orderLines[(string)$line['id']] = $line;
+            }
+        }
+
+        $articles = [];
+        $articlesTotal = 0.0;
+        foreach ($orderItems as $item) {
+            if (
+                !is_array($item) ||
+                !isset($item['id'], $item['quantity']) ||
+                !is_scalar($item['id']) ||
+                !is_numeric($item['quantity'])
+            ) {
+                continue;
+            }
+
+            $line = $orderLines[(string)$item['id']] ?? null;
+            $unitPrice = is_array($line) && is_array($line['unitPrice'] ?? null)
+                ? ($line['unitPrice']['value'] ?? null)
+                : null;
+            if (
+                $line === null ||
+                !isset($line['sku'], $line['quantity']) ||
+                !is_scalar($line['sku']) ||
+                !is_numeric($line['quantity']) ||
+                !is_numeric($unitPrice)
+            ) {
+                continue;
+            }
+
+            $quantity = min((int)$item['quantity'], (int)$line['quantity']);
+            $lineTotal = round((float)$unitPrice * $quantity, 2);
+            if ($quantity <= 0 || abs($lineTotal) < 0.01) {
+                continue;
+            }
+
+            $articles[] = [
+                'identifier' => (string)$line['sku'],
+                'quantity'   => $quantity,
+            ];
+            $articlesTotal += $lineTotal;
+        }
+
+        if (count($articles) === 0 || abs(round($articlesTotal - $amount, 2)) >= 0.01) {
+            return [];
+        }
+
+        return ['articles' => $articles];
     }
 
     /**
