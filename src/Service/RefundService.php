@@ -574,7 +574,8 @@ class RefundService
     }
 
     /**
-     * Every order item must carry a numeric, non-negative total amount
+     * Every order item must carry a numeric total amount. Discount lines carry a
+     * negative total and lower the refund amount; a sum of zero or less refunds nothing.
      *
      * @param array<mixed> $orderItems
      *
@@ -586,8 +587,7 @@ class RefundService
             if (
                 !is_array($orderItem) ||
                 !isset($orderItem['totalAmount']) ||
-                !is_numeric($orderItem['totalAmount']) ||
-                (float)$orderItem['totalAmount'] < 0
+                !is_numeric($orderItem['totalAmount'])
             ) {
                 return false;
             }

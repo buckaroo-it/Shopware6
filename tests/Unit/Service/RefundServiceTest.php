@@ -733,8 +733,6 @@ class RefundServiceTest extends TestCase
     {
         return [
             'non-numeric string' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => 'abc']],
-            'negative number' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => -5]],
-            'negative numeric string' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => '-5.00']],
             'null' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => null]],
             'array' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => ['10.00']]],
             'object' => [['id' => 'item-2', 'quantity' => 1, 'totalAmount' => new \stdClass()]],
@@ -788,7 +786,30 @@ class RefundServiceTest extends TestCase
             'integer' => [5, 15.10],
             'float' => [5.25, 15.35],
             'zero' => ['0.00', 10.10],
+            'discount line as number' => [-5, 5.10],
+            'discount line as numeric string' => ['-5.00', 5.10],
         ];
+    }
+
+    public function testRefundAllSendsNothingWhenDiscountLinesOutweighTheItems(): void
+    {
+        $request = new Request([], ['orderItems' => [
+            ['id' => 'item-1', 'quantity' => 1, 'totalAmount' => '10.00'],
+            ['id' => 'discount', 'quantity' => 1, 'totalAmount' => '-10.00'],
+        ]]);
+        $order = $this->createOrder(100.00);
+        $this->mockRefundableOrder('ideal');
+
+        $this->clientService->expects($this->never())->method('get');
+        $this->stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => 100.00, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertSame([], $result);
     }
 
     public function testGetMaxAmountIgnoresNonNumericTotals(): void
