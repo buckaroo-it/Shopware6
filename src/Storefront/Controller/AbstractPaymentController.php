@@ -224,6 +224,9 @@ abstract class AbstractPaymentController extends StorefrontController
                 }
                 continue;
             }
+            if (!is_string($key)) {
+                continue;
+            }
             if (strpos($key, 'lineItems') !== false) {
                 // Flat structure: lineItems[<productId>][id] => ...
                 $keyPars = explode('][', $key);
