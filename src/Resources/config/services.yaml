@@ -43,7 +43,7 @@ services:
     Buckaroo\Shopware6\Service\StateTransitionService:
         arguments: ['@Buckaroo\Shopware6\Service\TransactionService', '@Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler', '@state_machine_state.repository', '@Shopware\Core\System\StateMachine\StateMachineRegistry', '@Buckaroo\Shopware6\Helpers\Logger']
     Buckaroo\Shopware6\Service\RefundService:
-        arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@translator', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService', '@Buckaroo\Shopware6\Service\FormatRequestParamService']
+        arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@translator', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService', '@Buckaroo\Shopware6\Service\FormatRequestParamService', '@Buckaroo\Shopware6\Service\RefundPushService']
     Buckaroo\Shopware6\Service\CancelPaymentService:
         arguments: ['@Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository', '@Buckaroo\Shopware6\Service\UrlService', '@Buckaroo\Shopware6\Service\Buckaroo\ClientService']
     Buckaroo\Shopware6\Service\CaptureService:
@@ -62,6 +62,8 @@ services:
         arguments: ['@Buckaroo\Shopware6\Service\SettingsService', '@Buckaroo\Shopware6\Helpers\Logger']
     Buckaroo\Shopware6\Service\ProcessedPushService:
         arguments: ['@Doctrine\DBAL\Connection']
+    Buckaroo\Shopware6\Service\RefundPushService:
+        arguments: ['@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@Buckaroo\Shopware6\Helpers\CheckoutHelper', '@lock.factory']
     Buckaroo\Shopware6\Service\PayPalExpressCredentialsService:
         arguments: ['@Buckaroo\Shopware6\Service\SettingsService']
     Buckaroo\Shopware6\Service\TestCredentialsService:
@@ -294,7 +296,7 @@ services:
 
     Buckaroo\Shopware6\Storefront\Controller\PushController:
         public: true
-        arguments: ['@Buckaroo\Shopware6\Service\SignatureValidationService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@Buckaroo\Shopware6\Service\InvoiceService', '@Buckaroo\Shopware6\Helpers\CheckoutHelper', '@Buckaroo\Shopware6\Helpers\Logger', '@Symfony\Contracts\EventDispatcher\EventDispatcherInterface', '@Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository', '@Buckaroo\Shopware6\Service\OrderService', '@Buckaroo\Shopware6\Service\CustomerService', '@Buckaroo\Shopware6\Service\ProcessedPushService', '@Shopware\Core\System\SalesChannel\Context\SalesChannelContextService']
+        arguments: ['@Buckaroo\Shopware6\Service\SignatureValidationService', '@Buckaroo\Shopware6\Service\TransactionService', '@Buckaroo\Shopware6\Service\StateTransitionService', '@Buckaroo\Shopware6\Service\InvoiceService', '@Buckaroo\Shopware6\Helpers\CheckoutHelper', '@Buckaroo\Shopware6\Helpers\Logger', '@Symfony\Contracts\EventDispatcher\EventDispatcherInterface', '@Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository', '@Buckaroo\Shopware6\Service\OrderService', '@Buckaroo\Shopware6\Service\CustomerService', '@Buckaroo\Shopware6\Service\ProcessedPushService', '@Shopware\Core\System\SalesChannel\Context\SalesChannelContextService', '@Buckaroo\Shopware6\Service\RefundPushService']
         calls:
             - [setContainer, ['@service_container']]
 

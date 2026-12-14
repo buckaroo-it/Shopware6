@@ -10,6 +10,7 @@ use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\InvoiceService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\TransactionService;
@@ -104,7 +105,8 @@ class PushControllerOrderStatusTest extends TestCase
             $this->createMock(OrderService::class),
             $this->createMock(CustomerService::class),
             $this->createMock(ProcessedPushService::class),
-            $this->createMock(SalesChannelContextServiceInterface::class)
+            $this->createMock(SalesChannelContextServiceInterface::class),
+            $this->createMock(RefundPushService::class)
         );
 
         $method = new \ReflectionMethod($controller, 'applyOrderStatusAfterPayment');
