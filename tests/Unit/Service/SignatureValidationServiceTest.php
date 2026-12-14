@@ -527,6 +527,50 @@ class SignatureValidationServiceTest extends TestCase
     }
 
     /**
+     * Test: every gift card service sends its "Additional Info" field with a space in the
+     * name, not only Boekenbon. The original name is restored before hashing.
+     *
+     * @dataProvider giftcardServiceCodes
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('giftcardServiceCodes')]
+    public function testValidateSignatureRestoresGiftcardAdditionalInfoKey(string $serviceCode): void
+    {
+        // Arrange
+        $secretKey = 'test-key';
+        $postData = [
+            'brq_amount' => '10.00',
+            'brq_SERVICE_' . $serviceCode . '_Additional_Info' => 'info',
+            'brq_signature' => sha1(
+                'brq_amount=10.00brq_SERVICE_' . $serviceCode . '_Additional Info=info' . $secretKey
+            ),
+        ];
+
+        $request = new Request([], $postData);
+
+        $this->settingsService
+            ->method('getSetting')
+            ->willReturn($secretKey);
+
+        // Act
+        $result = $this->signatureValidationService->validateSignature($request);
+
+        // Assert
+        $this->assertTrue($result);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function giftcardServiceCodes(): array
+    {
+        return [
+            'boekenbon' => ['boekenbon'],
+            'vvv giftcard' => ['vvvgiftcard'],
+            'fashioncheque' => ['fashioncheque'],
+        ];
+    }
+
+    /**
      * Test: values that are not exempt are url-decoded before hashing, so encoded
      * characters such as %XX and + match the value Buckaroo signed.
      */
