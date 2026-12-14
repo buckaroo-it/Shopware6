@@ -999,6 +999,7 @@ class CaptureServiceTest extends TestCase
      *
      * @param array<string, mixed> $customFields
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('missingOriginalTransactionKeyProvider')]
     public function testCaptureWithoutOriginalTransactionKeyReturnsValidationError(array $customFields): void
     {
         $order = $this->createOrder(100.00);
@@ -1017,7 +1018,7 @@ class CaptureServiceTest extends TestCase
 
         $this->assertSame([
             'status' => false,
-            'message' => 'buckaroo-payment.general_error',
+            'message' => 'buckaroo.capture.general_capture_error',
         ], $result);
     }
 

@@ -93,6 +93,7 @@ class OrderServiceExpressPersistTest extends TestCase
     /**
      * @dataProvider blockingErrors
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockingErrors')]
     public function testBlockingErrorFoundOnRecalculationPreventsTheOrder(Error $error): void
     {
         // The stored cart has no errors: they were dropped when it was saved.

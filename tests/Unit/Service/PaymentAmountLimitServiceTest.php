@@ -67,6 +67,7 @@ class PaymentAmountLimitServiceTest extends TestCase
      *
      * @param array<string, mixed> $settings
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('amountProvider')]
     public function testIsAmountAllowed(array $settings, float $amount, bool $expected): void
     {
         $service = $this->createService($settings);

@@ -76,6 +76,7 @@ class PushControllerTestModeMarkerTest extends TestCase
     /**
      * @dataProvider livePushFlags
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('livePushFlags')]
     public function testSuccessfulLivePushDoesNotMarkTheOrderAsTest(?string $testFlag): void
     {
         $order = $this->order();
@@ -147,6 +148,7 @@ class PushControllerTestModeMarkerTest extends TestCase
     /**
      * @dataProvider unsuccessfulStatuses
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsuccessfulStatuses')]
     public function testUnsuccessfulTestPushDoesNotMarkTheOrder(string $statusCode): void
     {
         $checkoutHelper = $this->checkoutHelper($this->order(), testEnvironment: true);

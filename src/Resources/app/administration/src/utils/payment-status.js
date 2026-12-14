@@ -186,3 +186,14 @@ export function getPaymentMode(value, method) {
 
     return getNormalizedEnvironment(value, configMethod) === 'test' ? 'test' : 'live';
 }
+
+/**
+ * Whether "test" can be chosen for the method. A method that shares its test mode with another
+ * (iDEAL QR → iDEAL) has no test mode of its own: choosing "test" stores "test", which makes it
+ * follow the parent again, and that only gives test mode while the parent is in test mode.
+ */
+export function isTestModeSelectable(value, method) {
+    const parentMethod = SHARED_ENVIRONMENT_METHODS[method];
+
+    return !parentMethod || getPaymentMode(value, parentMethod) === 'test';
+}

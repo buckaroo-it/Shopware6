@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Buckaroo\Shopware6\Tests\Unit\Resources;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Guards the messages returned when a capture or refund cannot be sent.
+ *
+ * The capture message is translated on the server (src/translations), the refund message
+ * is a snippet key the administration translates with $tc(). Either way the key must exist,
+ * otherwise the merchant sees the raw key.
+ */
+class ValidationMessageTranslationTest extends TestCase
+{
+    private const LOCALES = ['en-GB', 'nl-NL', 'de-DE', 'fr-FR'];
+
+    private const ROOT = __DIR__ . '/../../..';
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function localeProvider(): array
+    {
+        return array_combine(self::LOCALES, array_map(fn (string $locale) => [$locale], self::LOCALES));
+    }
+
+    /**
+     * @dataProvider localeProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('localeProvider')]
+    public function testCaptureErrorIsTranslated(string $locale): void
+    {
+        $messages = $this->readJson('/src/translations/messages.' . $locale . '.json');
+
+        $this->assertNotEmpty($this->find($messages, 'buckaroo.capture.general_capture_error'));
+    }
+
+    /**
+     * @dataProvider localeProvider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('localeProvider')]
+    public function testRefundErrorIsAnAdministrationSnippet(string $locale): void
+    {
+        $snippets = $this->readJson(
+            '/src/Resources/app/administration/src/module/buckaroo-payment/snippet/' . $locale . '.json'
+        );
+
+        $this->assertNotEmpty($this->find($snippets, 'buckaroo-payment.general_request_error'));
+    }
+
+    public function testServicesUseTheTranslatedKeys(): void
+    {
+        $capture = (string) file_get_contents(self::ROOT . '/src/Service/CaptureService.php');
+        $refund = (string) file_get_contents(self::ROOT . '/src/Service/RefundService.php');
+
+        $this->assertStringNotContainsString('buckaroo-payment.general_error', $capture);
+        $this->assertStringNotContainsString('buckaroo-payment.general_error', $refund);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function readJson(string $path): array
+    {
+        $data = json_decode((string) file_get_contents(self::ROOT . $path), true);
+        $this->assertIsArray($data, $path);
+
+        return $data;
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    private function find(array $data, string $key): string
+    {
+        foreach (explode('.', $key) as $part) {
+            if (!is_array($data) || !array_key_exists($part, $data)) {
+                return '';
+            }
+            $data = $data[$part];
+        }
+
+        return is_string($data) ? $data : '';
+    }
+}
