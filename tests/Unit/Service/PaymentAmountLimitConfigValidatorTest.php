@@ -41,6 +41,7 @@ class PaymentAmountLimitConfigValidatorTest extends TestCase
      *
      * @param array<string, mixed> $values
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validProvider')]
     public function testValidSettingsAreAccepted(array $values): void
     {
         $this->createValidator()->validate(['null' => $values], Context::createDefaultContext());
@@ -72,6 +73,7 @@ class PaymentAmountLimitConfigValidatorTest extends TestCase
      *
      * @param array<string, mixed> $values
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidProvider')]
     public function testInvalidSettingsAreRefused(array $values, string $errorCode): void
     {
         try {

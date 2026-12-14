@@ -5,6 +5,7 @@ import {
     isPaymentEnabled,
     isSwitchValueOn,
     getPaymentMode,
+    isTestModeSelectable,
     overridesInheritedValue,
     withConfigValues
 } from '../../utils/payment-status';
@@ -153,6 +154,11 @@ Component.register('buckaroo-config-card', {
                 return null;
             }
 
+            return this.getStatusFromValues(this.statusMergedValues);
+        },
+
+        // The status settings of the selected sales channel, each falling back to "All Sales Channels"
+        statusMergedValues() {
             const merged = { ...this.statusInheritedValues };
             this.statusFieldNames.forEach((name) => {
                 const ownValue = this.getValueForName(name);
@@ -161,7 +167,7 @@ Component.register('buckaroo-config-card', {
                 }
             });
 
-            return this.getStatusFromValues(merged);
+            return merged;
         },
 
         /**
@@ -171,11 +177,12 @@ Component.register('buckaroo-config-card', {
             return this.isNotDefaultSalesChannel ? this.getStatusFromValues(this.statusInheritedValues) : null;
         },
 
-        // Methods that follow another method's test mode can't be set to test themselves
+        // Methods that follow another method's test mode offer "test" only while that method is in
+        // test mode; choosing it undoes a forced "live"
         statusOptions() {
-            const options = SHARED_ENVIRONMENT_METHODS[this.statusPaymentCode]
-                ? ['live', 'off']
-                : ['live', 'test', 'off'];
+            const options = isTestModeSelectable(this.statusMergedValues, this.statusPaymentCode)
+                ? ['live', 'test', 'off']
+                : ['live', 'off'];
 
             return options.map(option => ({
                 value: option,

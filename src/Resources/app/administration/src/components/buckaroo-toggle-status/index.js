@@ -5,6 +5,7 @@ import {
     isPaymentEnabled,
     getConfigValue,
     getPaymentMode,
+    isTestModeSelectable,
     overridesInheritedValue,
     withConfigValues,
     SHARED_ENVIRONMENT_METHODS
@@ -66,6 +67,12 @@ Component.register("buckaroo-toggle-status", {
          * @returns {'live'|'test'|'off'}
          */
         status() {
+            const values = this.resolvedValues;
+
+            return isPaymentEnabled(values, this.method) ? getPaymentMode(values, this.method) : 'off';
+        },
+
+        resolvedValues() {
             const names = [`${this.method}Enabled`, `${this.method}Environment`];
             if (SHARED_ENVIRONMENT_METHODS[this.method]) {
                 names.push(`${SHARED_ENVIRONMENT_METHODS[this.method]}Environment`);
@@ -80,16 +87,17 @@ Component.register("buckaroo-toggle-status", {
                     : ownValue;
             });
 
-            return isPaymentEnabled(values, this.method) ? getPaymentMode(values, this.method) : 'off';
+            return values;
         },
 
         options() {
             return ['live', 'test', 'off'];
         },
 
-        // Methods without their own environment can only be forced to live; test follows the parent method
+        // Methods without their own environment follow the parent's test mode: "test" undoes a forced
+        // "live", which only gives test mode while the parent method is in test mode
         isTestUnavailable() {
-            return Boolean(SHARED_ENVIRONMENT_METHODS[this.method]);
+            return !isTestModeSelectable(this.resolvedValues, this.method);
         },
 
         // Only a sales channel can inherit; "All Sales Channels" gets no inherited values

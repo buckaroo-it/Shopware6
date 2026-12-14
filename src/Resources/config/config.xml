@@ -3899,7 +3899,7 @@
             <helpText lang="en-GB">When enabled, the Klarna transaction is automatically captured when the order is marked as "Shipped". When disabled, you must manually capture the transaction via the Buckaroo tab in the order, which contains a "Capture" button.</helpText>
             <helpText lang="nl-NL">Indien ingeschakeld, wordt de Klarna-transactie automatisch vastgelegd zodra de bestelling als "Verzonden" wordt gemarkeerd. Indien uitgeschakeld, leg je de transactie handmatig vast via het Buckaroo-tabblad in de bestelling, met de knop "Vastleggen".</helpText>
             <helpText lang="de-DE">Wenn aktiviert, wird die Klarna-Transaktion automatisch erfasst, wenn die Bestellung als "Versendet" markiert wird. Wenn deaktiviert, müssen Sie die Transaktion manuell über den Buckaroo-Tab in der Bestellung erfassen, der eine "Erfassen"-Schaltfläche enthält.</helpText>
-            <helpText lang="fr-FR">Lorsqu'activé, la transaction Klarna est automatiquement capturée lorsque la commande est marquée comme "Expédiée". Lorsque du00E9sactivé, vous devez capturer manuellement la transaction via l'onglet Buckaroo dans la commande, qui contient un bouton "Capturer".</helpText>
+            <helpText lang="fr-FR">Lorsqu'activé, la transaction Klarna est automatiquement capturée lorsque la commande est marquée comme "Expédiée". Lorsque désactivé, vous devez capturer manuellement la transaction via l'onglet Buckaroo dans la commande, qui contient un bouton "Capturer".</helpText>
         </input-field>
 
 

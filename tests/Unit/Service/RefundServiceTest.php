@@ -264,7 +264,7 @@ class RefundServiceTest extends TestCase
 
         $this->translator
             ->method('trans')
-            ->with('buckaroo-payment.general_error')
+            ->with('buckaroo-payment.general_request_error')
             ->willReturn('General error');
 
         // Act
@@ -741,6 +741,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider invalidOrderItemProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidOrderItemProvider')]
     public function testRefundAllRejectsOrderItemWithInvalidTotalAmount(mixed $orderItem): void
     {
         $request = new Request([], ['orderItems' => [
@@ -784,6 +785,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider validTotalAmountProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validTotalAmountProvider')]
     public function testRefundAllUsesNumericOrderItemTotals(mixed $totalAmount, float $expectedAmount): void
     {
         $request = new Request([], ['orderItems' => [
@@ -836,6 +838,7 @@ class RefundServiceTest extends TestCase
      *
      * @param array<mixed> $orderItems
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonPositiveOrderItemsProvider')]
     public function testRefundAllRejectsOrderItemsWithoutPositiveAmount(array $orderItems): void
     {
         $request = new Request([], ['orderItems' => $orderItems]);
@@ -893,6 +896,7 @@ class RefundServiceTest extends TestCase
      *
      * @param array<string, mixed> $transaction
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteTransactionProvider')]
     public function testRefundAllReturnsErrorForIncompleteTransaction(string $serviceName, array $transaction): void
     {
         $request = new Request([], ['orderItems' => [], 'customRefundAmount' => 50.00]);
@@ -992,6 +996,7 @@ class RefundServiceTest extends TestCase
     /**
      * @dataProvider klarnaServiceProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('klarnaServiceProvider')]
     public function testKlarnaRefundSendsTheSelectedOrderLines(string $serviceName): void
     {
         $payload = $this->refundAndGetSentPayload($serviceName, [

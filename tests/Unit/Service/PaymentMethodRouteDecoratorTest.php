@@ -132,6 +132,7 @@ class PaymentMethodRouteDecoratorTest extends TestCase
      *
      * @dataProvider orderRouteProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('orderRouteProvider')]
     public function testRequestsAboutAnExistingOrderAreLeftAlone(string $route): void
     {
         $this->cartService->expects(static::never())->method('getCart');
