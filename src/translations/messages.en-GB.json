@@ -26,5 +26,13 @@
             "can_retry": "You can complete the payment later from your account or contact us for assistance.",
             "back_to_shop": "Back to Shop"
         }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Unfortunately an error occurred while processing your request. Please try again.",
+        "missing_order_id": "Missing order orderId",
+        "missing_transaction": "Order transaction not found",
+        "refund": {
+            "already_refunded": "This order is already refunded"
+        }
     }
 }

@@ -562,12 +562,16 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 - BTI-2062 Fixed the PayPal Express, Apple Pay, Google Pay and iDEAL | Wero Fast Checkout buttons missing on product pages without a layout in Shopware 6.5 (since 3.5.0).
 - BTI-2123 Fixed a console error on the Buckaroo Payment tab of orders without custom fields (e.g. iDEAL orders). The tab now sets up the Klarna and pay link options for these orders too.
 - BTI-2152 Fixed the plugin settings on newer Shopware versions: dropdown labels shown twice on Shopware 6.7.4, and missing help texts, misaligned switch help icons and uneven spacing between settings on Shopware 6.7.5 and newer, and links to Buckaroo Plaza in help texts opening in the same tab. These links are now shown below the Store key, Secret key, Hosted Fields and Google Pay settings and open in a new tab.
-- BTI-2124 The request that loads the Buckaroo transactions of an order now returns a 404 JSON error (`buckaroo-payment.missing_order_id`) instead of a server error when no order id is sent, like the other Buckaroo order actions.
+- BTI-2124 The request that loads the Buckaroo transactions of an order now returns a 404 JSON error with a "missing order id" message instead of a server error when no order id is sent, like the other Buckaroo order actions.
 - BTI-2204 Fixed iDEAL | Wero Fast Checkout orders not taking over the contact and address details sent by iDEAL.
 - BTI-2227 Fixed customers being logged out after the payment return and in the express checkout when customer accounts are bound to a sales channel.
 - BTI-2294 Klarna Pay Later refunds from the Administration now send the captured order lines.
 - BTI-2296 Fixed refunds of payments made with more than one method (e.g. a gift card and iDEAL) not all being counted in the refunded amount.
 - Fixed refunds from the Administration being refused for orders with a discount or promotion.
+- Fixed error messages of refund, capture, pay link and Klarna actions in the Administration showing a translation key instead of a text.
+- Fixed the Submit button and Cancel link of the card and Bancontact payment forms not being translated.
+- Fixed the Capture button on the Buckaroo Payment tab missing when the Administration content language is not the system language.
+- Fixed PayPerEmail being shown as "Belfius": the default title is now "PayPerEmail", and shops that kept the old default are updated.
 
 ## Removed
 

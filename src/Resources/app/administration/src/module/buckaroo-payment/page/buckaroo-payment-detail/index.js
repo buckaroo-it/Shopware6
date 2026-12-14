@@ -188,12 +188,11 @@ Component.register('buckaroo-payment-detail', {
                 configLoaded
             ]).then(([order]) => {
                 this.checkedIsAuthorized(order);
-                const buckarooKey = order.transactions &&
-                    order.transactions.last().paymentMethod &&
-                    order.transactions.last().paymentMethod.customFields &&
-                    order.transactions.last().paymentMethod.customFields.buckaroo_key
-                        ? order.transactions.last().paymentMethod.customFields.buckaroo_key.toLowerCase()
-                        : '';
+                // customFields only holds the current content language; translated falls back to the system language
+                const paymentMethod = order.transactions?.last()?.paymentMethod;
+                const rawBuckarooKey = paymentMethod?.translated?.customFields?.buckaroo_key
+                    ?? paymentMethod?.customFields?.buckaroo_key;
+                const buckarooKey = typeof rawBuckarooKey === 'string' ? rawBuckarooKey.toLowerCase() : '';
 
                 this.isCapturePossible = !!buckarooKey &&
                     (['klarnakp', 'billink', 'afterpay', 'klarna', 'wero'].includes(buckarooKey) || this.isAfterpayCapturePossible(order));

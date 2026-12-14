@@ -102,6 +102,7 @@
       "moreBanks": "Plus de banques",
       "lessBanks": "Moins de banques",
       "cancel": "Annuler",
+      "submit": "Valider",
       "scanQr": "Veuillez scanner le code QR suivant"
     }
   },

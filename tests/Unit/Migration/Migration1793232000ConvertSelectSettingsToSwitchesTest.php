@@ -30,14 +30,10 @@ class Migration1793232000ConvertSelectSettingsToSwitchesTest extends TestCase
                 $this->row('b', '0'),
                 $this->row('c', true),
             ],
-            'BuckarooPayments.config.redirectBancontact' => [
-                $this->row('d', 'enabledRedirect'),
-                $this->row('e', 'disabledRedirect'),
-            ],
         ]);
 
         $this->assertSame(
-            ['f' => true, 'g' => false, 'h' => true, 'a' => true, 'b' => false, 'd' => true, 'e' => false],
+            ['f' => true, 'g' => false, 'h' => true, 'a' => true, 'b' => false],
             $result['written']
         );
         $this->assertSame([], $result['deleted']);

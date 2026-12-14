@@ -26,5 +26,13 @@
             "can_retry": "U kunt de betaling later voltooien vanuit uw account of contact met ons opnemen voor assistentie.",
             "back_to_shop": "Terug naar de winkel"
         }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Er is helaas een fout opgetreden bij het verwerken van je aanvraag. Probeer het opnieuw.",
+        "missing_order_id": "Ontbrekende bestelling orderId",
+        "missing_transaction": "Order transactie niet gevonden",
+        "refund": {
+            "already_refunded": "Deze bestelling is al terugbetaald"
+        }
     }
 }

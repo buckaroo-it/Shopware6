@@ -4332,7 +4332,7 @@
 			<helpText lang="de-DE">Name dieser Zahlungsart, den Kunden im Checkout sehen. Ist eine Zahlungsgebühr eingestellt, wird sie hinter dem Namen angezeigt.</helpText>
 			<helpText lang="nl-NL">Naam van deze betaalmethode die klanten zien bij het afrekenen. Als er een betaaltoeslag is ingesteld, wordt deze achter de naam getoond.</helpText>
 			<helpText lang="fr-FR">Nom de ce moyen de paiement affiché aux clients lors du paiement. Si des frais de paiement sont définis, ils s'affichent après le nom.</helpText>
-            <defaultValue>Belfius</defaultValue>
+            <defaultValue>PayPerEmail</defaultValue>
         </input-field>
 
 
