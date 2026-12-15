@@ -30,7 +30,7 @@ class IdealPaymentHandler extends PaymentHandlerSimple
             $shippingCost = 0;
             $firstDelivery = $order->getDeliveries()?->first();
 
-            if ($firstDelivery && $firstDelivery->getShippingCosts()) {
+            if ($firstDelivery) {
                 $shippingCost = $firstDelivery->getShippingCosts()->getTotalPrice();
             }
 

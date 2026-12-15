@@ -228,10 +228,6 @@ class PaymentMethodsInstaller implements InstallerInterface
     {
         $repository = $container->get($name);
 
-        if ($repository === null) {
-            throw new \UnexpectedValueException("Repository {$repository} not found");
-        }
-
         return $repository;
     }
 

@@ -37,7 +37,7 @@ class BuckarooTransactionEntityRepository
     public function save(?string $id, array $data, Context $context, array $additionalConditions = []): ?string
     {
         if ($id !== null) {
-            /** @var BuckarooTransactionEntity $buckarooTransactionEntity|null */
+            /** @var BuckarooTransactionEntity|null $buckarooTransactionEntity */
             $buckarooTransactionEntity = $this->baseRepository
                 ->search($this->buildCriteria($id, $additionalConditions), $context)
                 ->getEntities()

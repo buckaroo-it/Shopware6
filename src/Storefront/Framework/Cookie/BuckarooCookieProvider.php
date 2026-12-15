@@ -6,10 +6,12 @@ namespace Buckaroo\Shopware6\Storefront\Framework\Cookie;
 
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
 
+// @phpstan-ignore class.implementsDeprecatedInterface (CookieGroupCollectEvent replaces it from Shopware 6.7 only)
 class BuckarooCookieProvider implements CookieProviderInterface
 {
     private CookieProviderInterface $originalService;
 
+    // @phpstan-ignore parameter.deprecatedInterface (CookieGroupCollectEvent replaces it from Shopware 6.7 only)
     public function __construct(CookieProviderInterface $service)
     {
         $this->originalService = $service;
@@ -23,6 +25,7 @@ class BuckarooCookieProvider implements CookieProviderInterface
         $cookies = $this->originalService->getCookieGroups();
 
         foreach ($cookies as &$cookie) {
+            // @phpstan-ignore function.alreadyNarrowedType (Shopware 6.5 and 6.6 do not type the cookie groups)
             if (!\is_array($cookie)) {
                 continue;
             }

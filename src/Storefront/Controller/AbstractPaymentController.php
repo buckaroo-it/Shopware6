@@ -152,16 +152,10 @@ abstract class AbstractPaymentController extends StorefrontController
             return $this->createCart($request, $salesChannelContext);
         }
 
-        $cart = $this->getCartByToken(
+        return $this->getCartByToken(
             $salesChannelContext->getToken(),
             $salesChannelContext
         );
-
-        if ($cart === null) {
-            throw new \Exception('Cannot retrieve cart by token', 1);
-        }
-
-        return $cart;
     }
 
     /**
@@ -224,9 +218,8 @@ abstract class AbstractPaymentController extends StorefrontController
                 }
                 continue;
             }
-            if (!is_string($key)) {
-                continue;
-            }
+            // Numeric keys never name a line item field
+            $key = (string) $key;
             if (strpos($key, 'lineItems') !== false) {
                 // Flat structure: lineItems[<productId>][id] => ...
                 $keyPars = explode('][', $key);

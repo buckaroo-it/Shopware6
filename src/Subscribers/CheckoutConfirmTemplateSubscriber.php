@@ -833,9 +833,9 @@ class CheckoutConfirmTemplateSubscriber implements EventSubscriberInterface
     {
         $vatIds = $customer->getVatIds();
         if (!empty($vatIds)) {
-            $first = reset($vatIds);
-            if (is_string($first) && strlen(trim($first)) > 0) {
-                return trim($first);
+            $first = trim((string) reset($vatIds));
+            if ($first !== '') {
+                return $first;
             }
         }
 

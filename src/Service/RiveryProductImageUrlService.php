@@ -61,7 +61,7 @@ class RiveryProductImageUrlService
             )
             ->addSorting(new FieldSorting('height', FieldSorting::DESCENDING));
 
-        /** @var \Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity */
+        /** @var \Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity|null $thumbnail */
         $thumbnail = $this->thumbnailRepository->search($criteria, $context)->getEntities()->first();
 
         if (

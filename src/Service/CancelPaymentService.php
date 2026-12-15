@@ -142,7 +142,6 @@ class CancelPaymentService
      * Get request parameters
      *
      * @param mixed $transactionKey
-     * @param string $transactionKey
      *
      * @return array<mixed>
      */

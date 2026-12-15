@@ -217,10 +217,6 @@ class MediaInstaller implements InstallerInterface
     {
         $repository = $container->get($name);
 
-        if ($repository === null) {
-            throw new \Exception("Repository {$repository} not found");
-        }
-
         return $repository;
     }
 

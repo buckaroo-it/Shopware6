@@ -100,7 +100,7 @@ class OrderDeliveryWrittenSubscriber implements EventSubscriberInterface
             foreach ($event->getWriteResults() as $writeResult) {
                 $payload = $writeResult->getPayload();
 
-                if (!is_array($payload) || !isset($payload['stateId'])) {
+                if (!isset($payload['stateId'])) {
                     continue;
                 }
 
@@ -114,6 +114,7 @@ class OrderDeliveryWrittenSubscriber implements EventSubscriberInterface
                 }
 
                 $primaryKey = $writeResult->getPrimaryKey();
+                // @phpstan-ignore function.alreadyNarrowedType (Shopware 6.5 and 6.6 can return an array here)
                 if (is_string($primaryKey) && $primaryKey !== '') {
                     $shippedDeliveryIds[$primaryKey] = $primaryKey;
                 }
