@@ -107,7 +107,7 @@ class RefundService
             }
 
             if (is_array($item) && isset($item['amount']) && is_scalar($item['amount'])) {
-                $amount = (float) $item['amount'];
+                $amount = round((float) $item['amount'], 2);
 
                 $diff = $amountRemaining - $amount;
 
@@ -224,7 +224,8 @@ class RefundService
             $context,
             $orderItems,
             $transactionId,
-            $amount
+            $amount,
+            $this->getCustomRefundAmount($request->get('customRefundAmount')) > 0
         );
     }
 
@@ -238,10 +239,9 @@ class RefundService
     ): float {
         $amount = 0;
 
-        if (
-            is_scalar($customRefundAmount) && (float) $customRefundAmount > 0
-        ) {
-            $amount = (float) $customRefundAmount;
+        $customAmount = $this->getCustomRefundAmount($customRefundAmount);
+        if ($customAmount > 0) {
+            $amount = $customAmount;
         } else {
             if (!empty($orderItems)) {
                 foreach ($orderItems as $orderItem) {
@@ -256,7 +256,7 @@ class RefundService
             }
         }
 
-        return $amount;
+        return round($amount, 2);
     }
 
     /**
@@ -315,7 +315,8 @@ class RefundService
         Context $context,
         array $orderItems,
         $transactionId,
-        float $amount
+        float $amount,
+        bool $isCustomAmount
     ): array {
         if (!is_scalar($transactionId)) {
             throw new \InvalidArgumentException('Transaction id must be a string');
@@ -329,8 +330,18 @@ class RefundService
             $this->stateTransitionService->transitionPaymentState($status, $transaction->getId(), $context);
             $this->refundPushService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
 
-            // updating refunded items in transaction
-            if (count($orderItems)) {
+            $amountCredit = 0;
+            $bkTransaction = $this->buckarooTransactionEntityRepository->getById($transactionId, $context);
+            if ($bkTransaction !== null && is_scalar($bkTransaction->get('amountCredit'))) {
+                $amountCredit = (float) $bkTransaction->get('amountCredit');
+            }
+
+            // BTI-2319: rounded so the remaining amount shown in the admin stays in cents
+            $transactionData = ['amountCredit' => (string) round($amountCredit + $amount, 2)];
+
+            // BTI-2319: a custom amount does not return the order lines sent with it,
+            // so they must stay refundable by item afterwards
+            if (!$isCustomAmount && count($orderItems)) {
                 $orderItemsRefunded = [];
                 foreach ($orderItems as $value) {
                     if (
@@ -343,12 +354,8 @@ class RefundService
                         $orderItemsRefunded[$value['id']] = $value['quantity'];
                     }
                 }
-                $orderItems = '';
-
                 $refunded_items = '';
 
-                $bkTransaction = $this->buckarooTransactionEntityRepository
-                    ->getById($transactionId, $context);
                 if ($bkTransaction !== null) {
                     $refunded_items = $bkTransaction->get('refundedItems');
                 }
@@ -373,28 +380,17 @@ class RefundService
                     }
                 }
 
-                $amountCredit = 0;
-                $transaction = $this->buckarooTransactionEntityRepository->getById($transactionId, $context);
-                if ($transaction !== null && is_scalar($transaction->get('amountCredit'))) {
-                    $amountCredit = (float) $transaction->get('amountCredit');
-                }
+                $transactionData['refundedItems'] = json_encode($orderItemsRefunded);
+            }
 
-                $this->buckarooTransactionEntityRepository
-                    ->save(
-                        $transactionId,
-                        [
-                            'refundedItems' => json_encode($orderItemsRefunded),
-                            'amountCredit' => (string) ($amountCredit + $amount),
-                        ],
-                        $context,
-                        []
-                    );
+            if ($bkTransaction !== null) {
+                $this->buckarooTransactionEntityRepository->save($transactionId, $transactionData, $context, []);
             }
 
             return [
                 'status' => true,
                 'message' => $this->translator->trans('buckaroo-payment.refund.refunded_amount'),
-                'amount' => sprintf(' %s %s', $amount, $this->getCurrencyIso($order)),
+                'amount' => sprintf(' %s %s', round($amount, 2), $this->getCurrencyIso($order)),
             ];
         }
 
@@ -564,6 +560,14 @@ class RefundService
             'address' => $remoteIp,
             'type' => IPProtocolVersion::getVersion($remoteIp),
         ];
+    }
+
+    /**
+     * @param mixed $customRefundAmount
+     */
+    private function getCustomRefundAmount($customRefundAmount): float
+    {
+        return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
     }
 
     /**
