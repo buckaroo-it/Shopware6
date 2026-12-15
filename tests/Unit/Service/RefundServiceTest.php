@@ -1144,6 +1144,41 @@ class RefundServiceTest extends TestCase
         $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
     }
 
+    /**
+     * The transaction's 50.00 share equals the lines, but the custom amount of 80.00
+     * does not, so the lines stay refundable by item.
+     */
+    public function testCustomAmountDifferingFromTheLinesRecordsNoLinesWhenTheShareMatches(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 1, '50.00')],
+            '0',
+            80.00,
+            'ideal',
+            50.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('50', $saved['amountCredit']);
+    }
+
+    /**
+     * The custom amount matches the lines, but this transaction covers only part of it.
+     */
+    public function testCustomAmountMatchingTheLinesRecordsNoLinesWhenSplitOverTransactions(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'ideal',
+            30.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('30', $saved['amountCredit']);
+    }
+
     public function testItemRefundRecordsTheRefundedItems(): void
     {
         $saved = $this->refundWithStoredCredit(

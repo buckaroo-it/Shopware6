@@ -581,7 +581,8 @@ class RefundService
     /**
      * Whether this transaction's refund returned the selected lines. A custom amount
      * returns them only when Klarna was sent them as articles or, for methods that
-     * do not name lines, when this refund's amount equals their total.
+     * do not name lines, when the custom amount equals their total and this
+     * transaction refunded all of it.
      *
      * @param mixed $customRefundAmount
      * @param array<mixed> $orderItems
@@ -594,7 +595,8 @@ class RefundService
         string $configCode,
         array $methodPayload
     ): bool {
-        if ($this->getCustomRefundAmount($customRefundAmount) <= 0) {
+        $customAmount = round($this->getCustomRefundAmount($customRefundAmount), 2);
+        if ($customAmount <= 0) {
             return true;
         }
 
@@ -602,7 +604,8 @@ class RefundService
             return isset($methodPayload['articles']);
         }
 
-        return abs(round($amount - $this->getMaxAmount($orderItems, null), 2)) < 0.01;
+        return abs(round($customAmount - $this->getMaxAmount($orderItems, null), 2)) < 0.01
+            && abs(round($customAmount - $amount, 2)) < 0.01;
     }
 
     /**
