@@ -181,6 +181,14 @@ class RefundService
             ];
         }
 
+        $methodPayload = $this->getMethodPayload(
+            $order,
+            $amount,
+            $configCode,
+            $transaction,
+            $orderItems
+        );
+
         $client = $this->getClient(
             $configCode,
             $order->getSalesChannelId()
@@ -195,13 +203,7 @@ class RefundService
                         $transactionKey,
                         $amount
                     ),
-                    $this->getMethodPayload(
-                        $order,
-                        $amount,
-                        $configCode,
-                        $transaction,
-                        $orderItems
-                    )
+                    $methodPayload
                 )
             );
 
@@ -225,7 +227,13 @@ class RefundService
             $orderItems,
             $transactionId,
             $amount,
-            $this->refundsSelectedLines($request->get('customRefundAmount'), $orderItems)
+            $this->refundsSelectedLines(
+                $request->get('customRefundAmount'),
+                $orderItems,
+                $amount,
+                $configCode,
+                $methodPayload
+            )
         );
     }
 
@@ -571,20 +579,30 @@ class RefundService
     }
 
     /**
-     * A refund returns the selected lines unless a custom amount was entered that
-     * differs from their total; Klarna uses the same match to send them as articles.
+     * Whether this transaction's refund returned the selected lines. A custom amount
+     * returns them only when Klarna was sent them as articles or, for methods that
+     * do not name lines, when this refund's amount equals their total.
      *
      * @param mixed $customRefundAmount
      * @param array<mixed> $orderItems
+     * @param array<mixed> $methodPayload
      */
-    private function refundsSelectedLines($customRefundAmount, array $orderItems): bool
-    {
-        $customAmount = $this->getCustomRefundAmount($customRefundAmount);
-        if ($customAmount <= 0) {
+    private function refundsSelectedLines(
+        $customRefundAmount,
+        array $orderItems,
+        float $amount,
+        string $configCode,
+        array $methodPayload
+    ): bool {
+        if ($this->getCustomRefundAmount($customRefundAmount) <= 0) {
             return true;
         }
 
-        return abs(round($customAmount - $this->getMaxAmount($orderItems, null), 2)) < 0.01;
+        if (in_array($configCode, ['klarnakp', 'klarna'])) {
+            return isset($methodPayload['articles']);
+        }
+
+        return abs(round($amount - $this->getMaxAmount($orderItems, null), 2)) < 0.01;
     }
 
     /**
