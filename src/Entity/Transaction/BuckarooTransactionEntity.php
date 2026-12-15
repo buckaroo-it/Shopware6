@@ -224,13 +224,6 @@ class BuckarooTransactionEntity extends Entity
 
         $encodedItems = json_encode($refundedItems, JSON_THROW_ON_ERROR);
 
-        // Additional safety check (though JSON_THROW_ON_ERROR should handle this)
-        if ($encodedItems === false) {
-            throw new \InvalidArgumentException(
-                sprintf('Failed to encode refunded items: %s', json_last_error_msg())
-            );
-        }
-
         $this->refundedItems = $encodedItems;
 
         return $this;

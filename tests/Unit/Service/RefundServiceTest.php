@@ -16,6 +16,7 @@ use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\Buckaroo\ClientService;
 use Buckaroo\Shopware6\Buckaroo\Client;
 use Buckaroo\Shopware6\Buckaroo\ClientResponseInterface;
+use Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntity;
 use Buckaroo\Shopware6\Entity\Transaction\BuckarooTransactionEntityRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -61,6 +62,9 @@ class RefundServiceTest extends TestCase
 
     /** @var object Context mock */
     private $context;
+
+    /** @var array<string, mixed>|null payload of the last refundWithStoredCredit() */
+    private ?array $sentPayload = null;
 
     protected function setUp(): void
     {
@@ -1074,7 +1078,197 @@ class RefundServiceTest extends TestCase
         ]], $payload['articles']);
     }
 
+    /**
+     * BTI-2319: a custom-amount refund does not return order lines, so they stay
+     * refundable by item afterwards; the refunded amount is still recorded.
+     */
+    public function testCustomAmountRefundRecordsTheAmountButNoRefundedItems(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '20.00')],
+            '0',
+            89.97
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('89.97', $saved['amountCredit']);
+    }
+
+    /**
+     * A custom amount equal to the selected lines' total returns those lines
+     * (Klarna is sent them as articles), so they are recorded as refunded.
+     */
+    public function testCustomAmountMatchingTheSelectedLinesRecordsThem(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98
+        );
+
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+        $this->assertSame('71.98', $saved['amountCredit']);
+    }
+
+    /**
+     * Only 30.00 is left on the transaction, so Klarna gets an amount-only refund
+     * and the selected lines stay refundable by item.
+     */
+    public function testKlarnaCustomAmountCappedByTheTransactionRecordsNoLines(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'klarnakp',
+            30.00
+        );
+
+        $this->assertIsArray($this->sentPayload);
+        $this->assertArrayNotHasKey('articles', $this->sentPayload);
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('30', $saved['amountCredit']);
+    }
+
+    public function testKlarnaCustomAmountSentAsArticlesRecordsTheLines(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'klarnakp'
+        );
+
+        $this->assertIsArray($this->sentPayload);
+        $this->assertSame([['identifier' => 'line-item-a', 'quantity' => 2]], $this->sentPayload['articles']);
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+    }
+
+    /**
+     * The transaction's 50.00 share equals the lines, but the custom amount of 80.00
+     * does not, so the lines stay refundable by item.
+     */
+    public function testCustomAmountDifferingFromTheLinesRecordsNoLinesWhenTheShareMatches(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 1, '50.00')],
+            '0',
+            80.00,
+            'ideal',
+            50.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('50', $saved['amountCredit']);
+    }
+
+    /**
+     * The custom amount matches the lines, but this transaction covers only part of it.
+     */
+    public function testCustomAmountMatchingTheLinesRecordsNoLinesWhenSplitOverTransactions(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'ideal',
+            30.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('30', $saved['amountCredit']);
+    }
+
+    public function testItemRefundRecordsTheRefundedItems(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '20.00')],
+            '0',
+            0
+        );
+
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+        $this->assertSame('20', $saved['amountCredit']);
+    }
+
+    public function testRecordedRefundAmountIsRoundedToCents(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 1, '35.99')],
+            '83.98',
+            35.99
+        );
+
+        $this->assertSame('119.97', $saved['amountCredit']);
+    }
+
+    public function testRemainingAmountIsRefundedRoundedToCents(): void
+    {
+        $payload = $this->refundAndGetSentPayload('ideal', [
+            $this->adminItem('line-item-a', 2, '299.91'),
+        ], 209.94000000000003, [], 0);
+
+        $this->assertSame(209.94, $payload['amountCredit']);
+    }
+
     // Helper methods
+
+    /**
+     * Refund on a Buckaroo transaction that already has $storedCredit refunded and
+     * return the data saved on that transaction.
+     *
+     * @param array<int, array<string, mixed>> $orderItems
+     *
+     * @return array<string, mixed>
+     */
+    private function refundWithStoredCredit(
+        array $orderItems,
+        string $storedCredit,
+        float $customRefundAmount,
+        string $serviceName = 'ideal',
+        float $transactionAmount = 299.91
+    ): array {
+        $request = new Request([], ['orderItems' => $orderItems, 'customRefundAmount' => $customRefundAmount]);
+        $order = $this->createOrder(299.91);
+        $this->mockRefundableOrder($serviceName);
+        $this->formatRequestParamService->method('getOrderLinesArray')->willReturn([
+            $this->orderLine('line-item-a', 'line-item-a', 2, 35.99),
+        ]);
+
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnCallback(
+            function (array $sent) use ($client) {
+                $this->sentPayload = $sent;
+                return $client;
+            }
+        );
+        $this->clientService->method('get')->willReturn($client);
+        $this->translator->method('trans')->willReturnArgument(0);
+
+        $bkTransaction = new BuckarooTransactionEntity();
+        $bkTransaction->setId('trx-1');
+        $bkTransaction->setAmountCredit($storedCredit);
+        $this->buckarooTransactionEntityRepository->method('getById')->willReturn($bkTransaction);
+
+        $saved = null;
+        $this->buckarooTransactionEntityRepository->expects($this->once())
+            ->method('save')
+            ->willReturnCallback(function (?string $id, array $data) use (&$saved) {
+                $saved = $data;
+                return $id;
+            });
+
+        $result = $this->withoutPhpNotices(
+            fn () => $this->refundService->refundAll($request, $order, $this->context, [
+                ['id' => 'trx-1', 'amount' => $transactionAmount, 'transactions' => 'TRX123'],
+            ])
+        );
+
+        $this->assertTrue($result[0]['status']);
+        $this->assertIsArray($saved);
+
+        return $saved;
+    }
 
     /**
      * @return array<string, mixed>

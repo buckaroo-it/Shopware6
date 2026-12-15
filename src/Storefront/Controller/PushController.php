@@ -16,6 +16,7 @@ use Buckaroo\Shopware6\Helpers\KlarnaKpCaptureDetector;
 use Buckaroo\Shopware6\Service\CaptureService;
 use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\InvoiceService;
+use Buckaroo\Shopware6\Service\KlarnaMorService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
 use Buckaroo\Shopware6\Service\RefundPushService;
@@ -450,7 +451,11 @@ class PushController extends StorefrontController
 
         if ($brqTransactionType !== ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION) {
             $this->logger->info(__METHOD__ . '|10|');
-            $this->checkoutHelper->saveBuckarooTransaction($request, $context);
+            $this->checkoutHelper->saveBuckarooTransaction($request, $context, $brqOrderId, $orderTransactionId);
+        }
+
+        if ($this->isKlarnaReservationCancelPush($pushData, $paymentMethod, $order, $context)) {
+            return $this->handleKlarnaReservationCancelPush($status, $orderTransactionId, $context);
         }
 
         $totalPrice = $order->getPrice()->getTotalPrice();
@@ -559,6 +564,15 @@ class PushController extends StorefrontController
                         __METHOD__ . '|44|Klarna KP reservation already captured by the payment engine'
                     );
                     $data['captured'] = 1;
+                }
+
+                if (
+                    $paymentState !== 'authorize'
+                    && $this->isCaptureOfAuthorization($brqTransactionType, $orderTransactionId, $context)
+                ) {
+                    $this->logger->info(__METHOD__ . '|44.1|Authorized payment captured');
+                    $data['captured'] = 1;
+                    $data[CaptureService::CAPTURE_INITIATED] = 0;
                 }
 
                 $this->logger->info(__METHOD__ . '|45|', [$paymentState, $brqAmount, $totalPrice]);
@@ -687,6 +701,83 @@ class PushController extends StorefrontController
         return $this->response('buckaroo.messages.paymentError', false);
     }
 
+    /**
+     * Klarna (MoR) confirms a released reservation (CancelReservation) with a push of its own.
+     * That push is not a payment: it must not reopen the order the merchant cancelled, and it
+     * must not be read as the confirmation of a capture.
+     *
+     * The push is recognised by its action code, or by the reservation already being released
+     * by OrderStateChangeEvent: after that no Klarna MoR push can be a payment for the order.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isKlarnaReservationCancelPush(
+        array $pushData,
+        string $paymentMethod,
+        OrderEntity $order,
+        Context $context
+    ): bool {
+        if (strtolower($paymentMethod) !== 'klarna') {
+            return false;
+        }
+
+        if (strcasecmp($this->getPushActionCode($pushData), KlarnaMorService::ACTION_CANCEL_RESERVATION) === 0) {
+            return true;
+        }
+
+        $customFields = $this->transactionService->getCustomFields($order, $context);
+
+        return ($customFields['reservationCancelled'] ?? null) === true;
+    }
+
+    private function handleKlarnaReservationCancelPush(
+        string $status,
+        string $orderTransactionId,
+        Context $context
+    ): JsonResponse {
+        if ($status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
+            $this->logger->warning(__METHOD__ . '|Klarna reservation cancellation push reported a failure', [
+                'orderTransactionId' => $orderTransactionId,
+                'statusCode' => $status,
+            ]);
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
+        $this->logger->info(__METHOD__ . '|Klarna reservation cancellation confirmed', [
+            'orderTransactionId' => $orderTransactionId,
+        ]);
+
+        $this->transactionService->saveTransactionData(
+            $orderTransactionId,
+            $context,
+            ['reservationCancelled' => true]
+        );
+
+        return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * The action of the push, e.g. Reserve, Pay or CancelReservation. Form pushes name the
+     * field brq_action or brq_actioncode, in varying case.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getPushActionCode(array $pushData): string
+    {
+        foreach ($pushData as $field => $value) {
+            if (
+                in_array(strtolower((string) $field), ['brq_action', 'brq_actioncode'], true)
+                && is_string($value)
+                && trim($value) !== ''
+            ) {
+                return trim($value);
+            }
+        }
+
+        return '';
+    }
+
     private function getSuccessAuthorizeStatus(Request $request, string $salesChannelId): string
     {
         if (
@@ -770,6 +861,29 @@ class PushController extends StorefrontController
                 $salesChannelContext,
                 $state
             )
+        );
+    }
+
+    /**
+     * A successful push that settles an authorized payment is its capture, whether the
+     * capture was sent from the shop or made in Buckaroo Plaza. A capture made in Plaza
+     * never passes through CaptureService, so this is the only place it is recorded;
+     * without it capture on shipment sends a second capture, which Buckaroo rejects.
+     * The authorization push itself is not a capture.
+     */
+    private function isCaptureOfAuthorization(
+        string $transactionType,
+        string $orderTransactionId,
+        Context $context
+    ): bool {
+        if (in_array($transactionType, self::AUTHORIZE_REQUESTS, true)) {
+            return false;
+        }
+
+        return $this->stateTransitionService->isTransitionPaymentState(
+            ['authorize'],
+            $orderTransactionId,
+            $context
         );
     }
 

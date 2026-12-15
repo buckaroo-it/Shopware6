@@ -133,17 +133,15 @@ class UpdateOrderWithPaypalExpressData
             $salesChannelContext->getContext()
         )->getEntities();
 
-        if ($addresses !== null) {
-            foreach ($addresses as $address) {
-                /** @var \Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity $address */
-                $customFields = $address->getCustomFields();
-                if ($customFields != null && isset($customFields['buckarooAddress'])) {
-                    $this->updateAddress(
-                        $address->getId(),
-                        $paypalData,
-                        $salesChannelContext
-                    );
-                }
+        foreach ($addresses as $address) {
+            /** @var \Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity $address */
+            $customFields = $address->getCustomFields();
+            if ($customFields != null && isset($customFields['buckarooAddress'])) {
+                $this->updateAddress(
+                    $address->getId(),
+                    $paypalData,
+                    $salesChannelContext
+                );
             }
         }
     }

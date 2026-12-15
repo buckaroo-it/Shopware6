@@ -123,6 +123,9 @@ class BuckarooTransactionService
                 $amount -= (float) $buckarooTransactionEntity->get('amountCredit');
             }
 
+            // BTI-2319: float subtraction leaves values like 209.94000000000003
+            $amount = round($amount, 2);
+
             $createdAt = $buckarooTransactionEntity->get('createdAtDate');
             $formatedCreatedAt = '';
             if ($createdAt instanceof \DateTime) {
@@ -195,7 +198,7 @@ class BuckarooTransactionService
                     if (isset($value2['id']) && $key3 == $value2['id']) {
                         $totalAmount = (float) $value2['totalAmount']['value'] - ((float) $value2['unitPrice']['value'] * (int) $quantity); // phpcs:ignore Generic.Files.LineLength.TooLong
                         $items['orderItems'][$key2]['quantity'] = (int) $value2['quantity'] - (int) $quantity;
-                        $items['orderItems'][$key2]['totalAmount']['value'] = $totalAmount;
+                        $items['orderItems'][$key2]['totalAmount']['value'] = round($totalAmount, 2);
                         if ($items['orderItems'][$key2]['quantity'] < 0) {
                             $items['orderItems'][$key2]['quantity'] = 0;
                         }

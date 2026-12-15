@@ -107,7 +107,7 @@ class RefundService
             }
 
             if (is_array($item) && isset($item['amount']) && is_scalar($item['amount'])) {
-                $amount = (float) $item['amount'];
+                $amount = round((float) $item['amount'], 2);
 
                 $diff = $amountRemaining - $amount;
 
@@ -181,6 +181,14 @@ class RefundService
             ];
         }
 
+        $methodPayload = $this->getMethodPayload(
+            $order,
+            $amount,
+            $configCode,
+            $transaction,
+            $orderItems
+        );
+
         $client = $this->getClient(
             $configCode,
             $order->getSalesChannelId()
@@ -195,13 +203,7 @@ class RefundService
                         $transactionKey,
                         $amount
                     ),
-                    $this->getMethodPayload(
-                        $order,
-                        $amount,
-                        $configCode,
-                        $transaction,
-                        $orderItems
-                    )
+                    $methodPayload
                 )
             );
 
@@ -224,7 +226,14 @@ class RefundService
             $context,
             $orderItems,
             $transactionId,
-            $amount
+            $amount,
+            $this->refundsSelectedLines(
+                $request->get('customRefundAmount'),
+                $orderItems,
+                $amount,
+                $configCode,
+                $methodPayload
+            )
         );
     }
 
@@ -238,10 +247,9 @@ class RefundService
     ): float {
         $amount = 0;
 
-        if (
-            is_scalar($customRefundAmount) && (float) $customRefundAmount > 0
-        ) {
-            $amount = (float) $customRefundAmount;
+        $customAmount = $this->getCustomRefundAmount($customRefundAmount);
+        if ($customAmount > 0) {
+            $amount = $customAmount;
         } else {
             if (!empty($orderItems)) {
                 foreach ($orderItems as $orderItem) {
@@ -256,7 +264,7 @@ class RefundService
             }
         }
 
-        return $amount;
+        return round($amount, 2);
     }
 
     /**
@@ -315,7 +323,8 @@ class RefundService
         Context $context,
         array $orderItems,
         $transactionId,
-        float $amount
+        float $amount,
+        bool $refundsSelectedLines
     ): array {
         if (!is_scalar($transactionId)) {
             throw new \InvalidArgumentException('Transaction id must be a string');
@@ -329,8 +338,18 @@ class RefundService
             $this->stateTransitionService->transitionPaymentState($status, $transaction->getId(), $context);
             $this->refundPushService->saveTransactionData($transaction->getId(), $context, [$status => 1]);
 
-            // updating refunded items in transaction
-            if (count($orderItems)) {
+            $amountCredit = 0;
+            $bkTransaction = $this->buckarooTransactionEntityRepository->getById($transactionId, $context);
+            if ($bkTransaction !== null && is_scalar($bkTransaction->get('amountCredit'))) {
+                $amountCredit = (float) $bkTransaction->get('amountCredit');
+            }
+
+            // BTI-2319: rounded so the remaining amount shown in the admin stays in cents
+            $transactionData = ['amountCredit' => (string) round($amountCredit + $amount, 2)];
+
+            // BTI-2319: lines are recorded only when the refund returned them, so lines
+            // sent along with a different custom amount stay refundable by item
+            if ($refundsSelectedLines && count($orderItems)) {
                 $orderItemsRefunded = [];
                 foreach ($orderItems as $value) {
                     if (
@@ -343,12 +362,8 @@ class RefundService
                         $orderItemsRefunded[$value['id']] = $value['quantity'];
                     }
                 }
-                $orderItems = '';
-
                 $refunded_items = '';
 
-                $bkTransaction = $this->buckarooTransactionEntityRepository
-                    ->getById($transactionId, $context);
                 if ($bkTransaction !== null) {
                     $refunded_items = $bkTransaction->get('refundedItems');
                 }
@@ -373,28 +388,17 @@ class RefundService
                     }
                 }
 
-                $amountCredit = 0;
-                $transaction = $this->buckarooTransactionEntityRepository->getById($transactionId, $context);
-                if ($transaction !== null && is_scalar($transaction->get('amountCredit'))) {
-                    $amountCredit = (float) $transaction->get('amountCredit');
-                }
+                $transactionData['refundedItems'] = json_encode($orderItemsRefunded);
+            }
 
-                $this->buckarooTransactionEntityRepository
-                    ->save(
-                        $transactionId,
-                        [
-                            'refundedItems' => json_encode($orderItemsRefunded),
-                            'amountCredit' => (string) ($amountCredit + $amount),
-                        ],
-                        $context,
-                        []
-                    );
+            if ($bkTransaction !== null) {
+                $this->buckarooTransactionEntityRepository->save($transactionId, $transactionData, $context, []);
             }
 
             return [
                 'status' => true,
                 'message' => $this->translator->trans('buckaroo-payment.refund.refunded_amount'),
-                'amount' => sprintf(' %s %s', $amount, $this->getCurrencyIso($order)),
+                'amount' => sprintf(' %s %s', round($amount, 2), $this->getCurrencyIso($order)),
             ];
         }
 
@@ -567,6 +571,44 @@ class RefundService
     }
 
     /**
+     * @param mixed $customRefundAmount
+     */
+    private function getCustomRefundAmount($customRefundAmount): float
+    {
+        return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
+    }
+
+    /**
+     * Whether this transaction's refund returned the selected lines. A custom amount
+     * returns them only when Klarna was sent them as articles or, for methods that
+     * do not name lines, when the custom amount equals their total and this
+     * transaction refunded all of it.
+     *
+     * @param mixed $customRefundAmount
+     * @param array<mixed> $orderItems
+     * @param array<mixed> $methodPayload
+     */
+    private function refundsSelectedLines(
+        $customRefundAmount,
+        array $orderItems,
+        float $amount,
+        string $configCode,
+        array $methodPayload
+    ): bool {
+        $customAmount = round($this->getCustomRefundAmount($customRefundAmount), 2);
+        if ($customAmount <= 0) {
+            return true;
+        }
+
+        if (in_array($configCode, ['klarnakp', 'klarna'])) {
+            return isset($methodPayload['articles']);
+        }
+
+        return abs(round($customAmount - $this->getMaxAmount($orderItems, null), 2)) < 0.01
+            && abs(round($customAmount - $amount, 2)) < 0.01;
+    }
+
+    /**
      * Every order item must carry a numeric total amount. Discount lines carry a
      * negative total and lower the refund amount.
      *
@@ -604,7 +646,7 @@ class RefundService
     ): array {
         $orderLines = [];
         foreach ($this->formatRequestParamService->getOrderLinesArray($order, $configCode) as $line) {
-            if (is_array($line) && isset($line['id']) && is_scalar($line['id'])) {
+            if (isset($line['id']) && is_scalar($line['id'])) {
                 $orderLines[(string) $line['id']] = $line;
             }
         }

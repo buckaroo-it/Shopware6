@@ -143,7 +143,7 @@ class PaymentHandlerStrategyFactory
             try {
                 $installedVersionsClass = 'Composer\\InstalledVersions';
                 $version = call_user_func([$installedVersionsClass, 'getVersion'], 'shopware/core');
-                if ($version !== null && is_string($version)) {
+                if (is_string($version)) {
                     // Remove any version prefix like 'v' and extract just the version number
                     $version = ltrim($version, 'v');
                     // Handle dev versions by taking only the numeric part

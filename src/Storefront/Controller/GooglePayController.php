@@ -85,7 +85,7 @@ class GooglePayController extends AbstractPaymentController
                     );
                 }
 
-                if ($cart === null || $cart->getLineItems()->count() === 0) {
+                if ($cart->getLineItems()->count() === 0) {
                     return $this->response(
                         ['message' => 'Your cart is empty. Please add a product before using Google Pay.', 'emptyCart' => true],
                         true
@@ -138,9 +138,6 @@ class GooglePayController extends AbstractPaymentController
                 $cartToken = $salesChannelContext->getToken();
             }
             $preLoadedCart = $this->getCartByToken($cartToken, $salesChannelContext);
-            if ($preLoadedCart === null) {
-                throw new \Exception('Cannot find cart', 1);
-            }
             $this->logger->info('[GooglePay] createGoogleOrder — cart pre-loaded', ['cartToken' => $cartToken]);
 
             if (!$salesChannelContext->getCustomer()) {
@@ -317,9 +314,6 @@ class GooglePayController extends AbstractPaymentController
                 $cartToken = $salesChannelContext->getToken();
             }
             $cart = $this->getCartByToken($cartToken, $salesChannelContext);
-            if ($cart === null) {
-                throw new \Exception('Cannot find cart', 1);
-            }
         }
 
         if (in_array($request->request->get('page'), ['product', 'cart'])) {

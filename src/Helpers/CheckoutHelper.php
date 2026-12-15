@@ -232,9 +232,23 @@ class CheckoutHelper
         return $this->orderRepository->search($orderCriteria, $context)->getEntities()->first();
     }
 
-    public function saveBuckarooTransaction(Request $request, Context $context): ?string
-    {
-        return $this->buckarooTransactionEntityRepository->save(null, $this->pusToArray($request), $context, []);
+    /**
+     * Stores the push with the order it was matched to. A push for an action made in
+     * Buckaroo Plaza carries no order id of the shop: the push handler finds the order by
+     * its order number and passes it here, so the push is listed (and refundable) with it.
+     */
+    public function saveBuckarooTransaction(
+        Request $request,
+        Context $context,
+        ?string $orderId = null,
+        ?string $orderTransactionId = null
+    ): ?string {
+        return $this->buckarooTransactionEntityRepository->save(
+            null,
+            $this->pusToArray($request, $orderId, $orderTransactionId),
+            $context,
+            []
+        );
     }
 
     /**
@@ -242,7 +256,7 @@ class CheckoutHelper
      *
      * @return array<mixed>
      */
-    public function pusToArray(Request $request): array
+    public function pusToArray(Request $request, ?string $orderId = null, ?string $orderTransactionId = null): array
     {
         $now = new \DateTime();
         $type = 'push';
@@ -254,8 +268,14 @@ class CheckoutHelper
         }
 
         return [
-            'orderId' => $this->sanitizeRequestValue($request->request->get('ADD_orderId')),
-            'orderTransactionId' => $this->sanitizeRequestValue($request->request->get('ADD_orderTransactionId')),
+            'orderId' => $this->sanitizeRequestValue(
+                $orderId !== null && $orderId !== '' ? $orderId : $request->request->get('ADD_orderId')
+            ),
+            'orderTransactionId' => $this->sanitizeRequestValue(
+                $orderTransactionId !== null && $orderTransactionId !== ''
+                    ? $orderTransactionId
+                    : $request->request->get('ADD_orderTransactionId')
+            ),
             'amount' => $this->sanitizeRequestValue($request->request->get('brq_amount')),
             'amountCredit' => $this->sanitizeRequestValue($request->request->get('brq_amount_credit')),
             'currency' => $this->sanitizeRequestValue($request->request->get('brq_currency')),

@@ -38,6 +38,7 @@ class UrlService
     public function __construct(
         SettingsService $settingsService,
         UrlGeneratorInterface $router,
+        // @phpstan-ignore parameter.deprecatedInterface (no replacement before Shopware 6.7.5)
         TokenFactoryInterfaceV2 $tokenFactory,
         EntityRepository $salesChannelRepository,
         string $appUrl = ''
@@ -264,6 +265,7 @@ class UrlService
             ['orderId' => $transaction->getOrderId()]
         );
 
+        // @phpstan-ignore new.deprecatedClass, method.deprecatedClass (no replacement before Shopware 6.7.5)
         $tokenStruct = new TokenStruct(
             null,
             null,
@@ -274,6 +276,7 @@ class UrlService
             $errorUrl
         );
 
+        // @phpstan-ignore method.deprecatedInterface (no replacement before Shopware 6.7.5)
         $token = $this->tokenFactory->generateToken($tokenStruct);
 
         return $this->assembleReturnUrl($token);
