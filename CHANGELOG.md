@@ -552,13 +552,13 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 - BTI-2223 Centered the Live/Test/Off control on the payment method cards and moved the settings icon to the top-right corner of the card.
 - BTI-2193 Updated the Pay By Bank logo.
 - BTI-1939 Removed the leftover Billink setting "Create invoice after shipment", which no longer had any effect.
+- BTI-1957 Removed the unused "Consumer financial warning" setting of Riverty, In3 and Billink, which no longer had any effect. The checkout looks and works the same as before.
 - BTI-2010 Removed the deprecated payment method Payconiq. On update, Payconiq is deactivated and removed from all sales channels, and its settings are deleted. Existing Payconiq orders stay available in the Administration.
 
 ## Fixed
 
 - BTI-2015 PayPal payments from headless (Store API) sales channels no longer fail with status 491 "can't be captured in current state".
 - BTI-2204 iDEAL | Wero Fast Checkout orders no longer stay Open because the push was rejected with "Signature from push is incorrect".
-- BTI-2032 Shopware 6 Subscriptions plugin: returning to the shop after an iDEAL | Wero payment no longer shows a SYSTEM__ILLEGAL_STATE_TRANSITION error.
 - BTI-1893 The "Paid in test mode" notice is shown again on orders in Shopware 6.6 and 6.7.
 - BTI-2124 The getBuckarooTransaction route now returns a clear error instead of an HTTP 500 when the order id is missing.
 - BTI-2123 The Buckaroo Payment tab no longer throws a JavaScript error for orders without custom fields.
@@ -584,4 +584,3 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 - BTI-2125 Resolved the PHPStan errors on the 3.8.x release line.
 - BTI-2186 Fixed the failing Extension Verifier check after the shopware-cli update.
-- BTI-2308 Resolved the PHPStan errors reported against the lowest supported Shopware version (6.5.8.0).
