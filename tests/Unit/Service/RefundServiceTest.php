@@ -63,6 +63,9 @@ class RefundServiceTest extends TestCase
     /** @var object Context mock */
     private $context;
 
+    /** @var array<string, mixed>|null payload of the last refundWithStoredCredit() */
+    private ?array $sentPayload = null;
+
     protected function setUp(): void
     {
         $this->buckarooTransactionEntityRepository = $this->createMock(BuckarooTransactionEntityRepository::class);
@@ -1091,6 +1094,91 @@ class RefundServiceTest extends TestCase
         $this->assertSame('89.97', $saved['amountCredit']);
     }
 
+    /**
+     * A custom amount equal to the selected lines' total returns those lines
+     * (Klarna is sent them as articles), so they are recorded as refunded.
+     */
+    public function testCustomAmountMatchingTheSelectedLinesRecordsThem(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98
+        );
+
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+        $this->assertSame('71.98', $saved['amountCredit']);
+    }
+
+    /**
+     * Only 30.00 is left on the transaction, so Klarna gets an amount-only refund
+     * and the selected lines stay refundable by item.
+     */
+    public function testKlarnaCustomAmountCappedByTheTransactionRecordsNoLines(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'klarnakp',
+            30.00
+        );
+
+        $this->assertIsArray($this->sentPayload);
+        $this->assertArrayNotHasKey('articles', $this->sentPayload);
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('30', $saved['amountCredit']);
+    }
+
+    public function testKlarnaCustomAmountSentAsArticlesRecordsTheLines(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'klarnakp'
+        );
+
+        $this->assertIsArray($this->sentPayload);
+        $this->assertSame([['identifier' => 'line-item-a', 'quantity' => 2]], $this->sentPayload['articles']);
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+    }
+
+    /**
+     * The transaction's 50.00 share equals the lines, but the custom amount of 80.00
+     * does not, so the lines stay refundable by item.
+     */
+    public function testCustomAmountDifferingFromTheLinesRecordsNoLinesWhenTheShareMatches(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 1, '50.00')],
+            '0',
+            80.00,
+            'ideal',
+            50.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('50', $saved['amountCredit']);
+    }
+
+    /**
+     * The custom amount matches the lines, but this transaction covers only part of it.
+     */
+    public function testCustomAmountMatchingTheLinesRecordsNoLinesWhenSplitOverTransactions(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98,
+            'ideal',
+            30.00
+        );
+
+        $this->assertArrayNotHasKey('refundedItems', $saved);
+        $this->assertSame('30', $saved['amountCredit']);
+    }
+
     public function testItemRefundRecordsTheRefundedItems(): void
     {
         $saved = $this->refundWithStoredCredit(
@@ -1133,12 +1221,29 @@ class RefundServiceTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function refundWithStoredCredit(array $orderItems, string $storedCredit, float $customRefundAmount): array
-    {
+    private function refundWithStoredCredit(
+        array $orderItems,
+        string $storedCredit,
+        float $customRefundAmount,
+        string $serviceName = 'ideal',
+        float $transactionAmount = 299.91
+    ): array {
         $request = new Request([], ['orderItems' => $orderItems, 'customRefundAmount' => $customRefundAmount]);
         $order = $this->createOrder(299.91);
-        $this->mockRefundableOrder('ideal');
-        $this->setupSuccessfulRefund($order, $customRefundAmount);
+        $this->mockRefundableOrder($serviceName);
+        $this->formatRequestParamService->method('getOrderLinesArray')->willReturn([
+            $this->orderLine('line-item-a', 'line-item-a', 2, 35.99),
+        ]);
+
+        $client = $this->mockClient(true);
+        $client->method('setPayload')->willReturnCallback(
+            function (array $sent) use ($client) {
+                $this->sentPayload = $sent;
+                return $client;
+            }
+        );
+        $this->clientService->method('get')->willReturn($client);
+        $this->translator->method('trans')->willReturnArgument(0);
 
         $bkTransaction = new BuckarooTransactionEntity();
         $bkTransaction->setId('trx-1');
@@ -1155,7 +1260,7 @@ class RefundServiceTest extends TestCase
 
         $result = $this->withoutPhpNotices(
             fn () => $this->refundService->refundAll($request, $order, $this->context, [
-                ['id' => 'trx-1', 'amount' => 299.91, 'transactions' => 'TRX123'],
+                ['id' => 'trx-1', 'amount' => $transactionAmount, 'transactions' => 'TRX123'],
             ])
         );
 

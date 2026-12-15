@@ -181,6 +181,14 @@ class RefundService
             ];
         }
 
+        $methodPayload = $this->getMethodPayload(
+            $order,
+            $amount,
+            $configCode,
+            $transaction,
+            $orderItems
+        );
+
         $client = $this->getClient(
             $configCode,
             $order->getSalesChannelId()
@@ -195,13 +203,7 @@ class RefundService
                         $transactionKey,
                         $amount
                     ),
-                    $this->getMethodPayload(
-                        $order,
-                        $amount,
-                        $configCode,
-                        $transaction,
-                        $orderItems
-                    )
+                    $methodPayload
                 )
             );
 
@@ -225,7 +227,13 @@ class RefundService
             $orderItems,
             $transactionId,
             $amount,
-            $this->getCustomRefundAmount($request->get('customRefundAmount')) > 0
+            $this->refundsSelectedLines(
+                $request->get('customRefundAmount'),
+                $orderItems,
+                $amount,
+                $configCode,
+                $methodPayload
+            )
         );
     }
 
@@ -316,7 +324,7 @@ class RefundService
         array $orderItems,
         $transactionId,
         float $amount,
-        bool $isCustomAmount
+        bool $refundsSelectedLines
     ): array {
         if (!is_scalar($transactionId)) {
             throw new \InvalidArgumentException('Transaction id must be a string');
@@ -339,9 +347,9 @@ class RefundService
             // BTI-2319: rounded so the remaining amount shown in the admin stays in cents
             $transactionData = ['amountCredit' => (string) round($amountCredit + $amount, 2)];
 
-            // BTI-2319: a custom amount does not return the order lines sent with it,
-            // so they must stay refundable by item afterwards
-            if (!$isCustomAmount && count($orderItems)) {
+            // BTI-2319: lines are recorded only when the refund returned them, so lines
+            // sent along with a different custom amount stay refundable by item
+            if ($refundsSelectedLines && count($orderItems)) {
                 $orderItemsRefunded = [];
                 foreach ($orderItems as $value) {
                     if (
@@ -568,6 +576,36 @@ class RefundService
     private function getCustomRefundAmount($customRefundAmount): float
     {
         return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
+    }
+
+    /**
+     * Whether this transaction's refund returned the selected lines. A custom amount
+     * returns them only when Klarna was sent them as articles or, for methods that
+     * do not name lines, when the custom amount equals their total and this
+     * transaction refunded all of it.
+     *
+     * @param mixed $customRefundAmount
+     * @param array<mixed> $orderItems
+     * @param array<mixed> $methodPayload
+     */
+    private function refundsSelectedLines(
+        $customRefundAmount,
+        array $orderItems,
+        float $amount,
+        string $configCode,
+        array $methodPayload
+    ): bool {
+        $customAmount = round($this->getCustomRefundAmount($customRefundAmount), 2);
+        if ($customAmount <= 0) {
+            return true;
+        }
+
+        if (in_array($configCode, ['klarnakp', 'klarna'])) {
+            return isset($methodPayload['articles']);
+        }
+
+        return abs(round($customAmount - $this->getMaxAmount($orderItems, null), 2)) < 0.01
+            && abs(round($customAmount - $amount, 2)) < 0.01;
     }
 
     /**
