@@ -1091,6 +1091,22 @@ class RefundServiceTest extends TestCase
         $this->assertSame('89.97', $saved['amountCredit']);
     }
 
+    /**
+     * A custom amount equal to the selected lines' total returns those lines
+     * (Klarna is sent them as articles), so they are recorded as refunded.
+     */
+    public function testCustomAmountMatchingTheSelectedLinesRecordsThem(): void
+    {
+        $saved = $this->refundWithStoredCredit(
+            [$this->adminItem('line-item-a', 2, '71.98')],
+            '0',
+            71.98
+        );
+
+        $this->assertSame('{"line-item-a":2}', $saved['refundedItems']);
+        $this->assertSame('71.98', $saved['amountCredit']);
+    }
+
     public function testItemRefundRecordsTheRefundedItems(): void
     {
         $saved = $this->refundWithStoredCredit(

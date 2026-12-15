@@ -225,7 +225,7 @@ class RefundService
             $orderItems,
             $transactionId,
             $amount,
-            $this->getCustomRefundAmount($request->get('customRefundAmount')) > 0
+            $this->refundsSelectedLines($request->get('customRefundAmount'), $orderItems)
         );
     }
 
@@ -316,7 +316,7 @@ class RefundService
         array $orderItems,
         $transactionId,
         float $amount,
-        bool $isCustomAmount
+        bool $refundsSelectedLines
     ): array {
         if (!is_scalar($transactionId)) {
             throw new \InvalidArgumentException('Transaction id must be a string');
@@ -339,9 +339,9 @@ class RefundService
             // BTI-2319: rounded so the remaining amount shown in the admin stays in cents
             $transactionData = ['amountCredit' => (string) round($amountCredit + $amount, 2)];
 
-            // BTI-2319: a custom amount does not return the order lines sent with it,
-            // so they must stay refundable by item afterwards
-            if (!$isCustomAmount && count($orderItems)) {
+            // BTI-2319: lines are recorded only when the refund returned them, so lines
+            // sent along with a different custom amount stay refundable by item
+            if ($refundsSelectedLines && count($orderItems)) {
                 $orderItemsRefunded = [];
                 foreach ($orderItems as $value) {
                     if (
@@ -568,6 +568,23 @@ class RefundService
     private function getCustomRefundAmount($customRefundAmount): float
     {
         return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
+    }
+
+    /**
+     * A refund returns the selected lines unless a custom amount was entered that
+     * differs from their total; Klarna uses the same match to send them as articles.
+     *
+     * @param mixed $customRefundAmount
+     * @param array<mixed> $orderItems
+     */
+    private function refundsSelectedLines($customRefundAmount, array $orderItems): bool
+    {
+        $customAmount = $this->getCustomRefundAmount($customRefundAmount);
+        if ($customAmount <= 0) {
+            return true;
+        }
+
+        return abs(round($customAmount - $this->getMaxAmount($orderItems, null), 2)) < 0.01;
     }
 
     /**
