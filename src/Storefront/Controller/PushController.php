@@ -451,7 +451,7 @@ class PushController extends StorefrontController
 
         if ($brqTransactionType !== ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION) {
             $this->logger->info(__METHOD__ . '|10|');
-            $this->checkoutHelper->saveBuckarooTransaction($request, $context);
+            $this->checkoutHelper->saveBuckarooTransaction($request, $context, $brqOrderId, $orderTransactionId);
         }
 
         if ($this->isKlarnaReservationCancelPush($pushData, $paymentMethod, $order, $context)) {
@@ -564,6 +564,15 @@ class PushController extends StorefrontController
                         __METHOD__ . '|44|Klarna KP reservation already captured by the payment engine'
                     );
                     $data['captured'] = 1;
+                }
+
+                if (
+                    $paymentState !== 'authorize'
+                    && $this->isCaptureOfAuthorization($brqTransactionType, $orderTransactionId, $context)
+                ) {
+                    $this->logger->info(__METHOD__ . '|44.1|Authorized payment captured');
+                    $data['captured'] = 1;
+                    $data[CaptureService::CAPTURE_INITIATED] = 0;
                 }
 
                 $this->logger->info(__METHOD__ . '|45|', [$paymentState, $brqAmount, $totalPrice]);
@@ -852,6 +861,29 @@ class PushController extends StorefrontController
                 $salesChannelContext,
                 $state
             )
+        );
+    }
+
+    /**
+     * A successful push that settles an authorized payment is its capture, whether the
+     * capture was sent from the shop or made in Buckaroo Plaza. A capture made in Plaza
+     * never passes through CaptureService, so this is the only place it is recorded;
+     * without it capture on shipment sends a second capture, which Buckaroo rejects.
+     * The authorization push itself is not a capture.
+     */
+    private function isCaptureOfAuthorization(
+        string $transactionType,
+        string $orderTransactionId,
+        Context $context
+    ): bool {
+        if (in_array($transactionType, self::AUTHORIZE_REQUESTS, true)) {
+            return false;
+        }
+
+        return $this->stateTransitionService->isTransitionPaymentState(
+            ['authorize'],
+            $orderTransactionId,
+            $context
         );
     }
 
