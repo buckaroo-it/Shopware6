@@ -604,7 +604,7 @@ class RefundService
     ): array {
         $orderLines = [];
         foreach ($this->formatRequestParamService->getOrderLinesArray($order, $configCode) as $line) {
-            if (is_array($line) && isset($line['id']) && is_scalar($line['id'])) {
+            if (isset($line['id']) && is_scalar($line['id'])) {
                 $orderLines[(string) $line['id']] = $line;
             }
         }

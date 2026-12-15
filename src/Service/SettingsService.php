@@ -99,7 +99,7 @@ class SettingsService
         $products = $order->getLineItems();
 
         if ($products !== null) {
-            /** @var \Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity */
+            /** @var \Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity|null $firstProduct */
             $firstProduct = $products->first();
             if ($firstProduct !== null) {
                 $label = preg_replace('/\{product_name\}/', $firstProduct->getLabel(), (string) $label);

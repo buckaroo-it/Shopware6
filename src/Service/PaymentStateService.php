@@ -309,10 +309,10 @@ class PaymentStateService
      */
     private function getTransactionId($transaction): string
     {
-        if (\is_object($transaction) && \method_exists($transaction, 'getOrderTransactionId')) {
+        if (\method_exists($transaction, 'getOrderTransactionId')) {
             return (string) $transaction->getOrderTransactionId();
         }
-        if (\is_object($transaction) && \method_exists($transaction, 'getOrderTransaction')) {
+        if (\method_exists($transaction, 'getOrderTransaction')) {
             $ot = $transaction->getOrderTransaction();
             if (\is_object($ot) && \method_exists($ot, 'getId')) {
                 return (string) $ot->getId();

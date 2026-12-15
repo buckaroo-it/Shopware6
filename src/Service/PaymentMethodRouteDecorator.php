@@ -73,6 +73,7 @@ class PaymentMethodRouteDecorator extends AbstractPaymentMethodRoute
         }
 
         $result = $response->getObject();
+        // @phpstan-ignore instanceof.alwaysTrue (Shopware 6.5 returns a plain Struct here)
         if ($result instanceof EntitySearchResult) {
             $result->assign([
                 'entities' => $allowed,

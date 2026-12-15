@@ -147,9 +147,9 @@ class BillinkPaymentHandler extends PaymentHandlerSimple
         $customer = $this->asyncPaymentService->getCustomer($order);
         $vatIds = $customer->getVatIds();
         if (!empty($vatIds)) {
-            $first = reset($vatIds);
-            if (is_string($first) && !empty(trim($first))) {
-                return ['vATNumber' => trim($first)];
+            $first = trim((string) reset($vatIds));
+            if ($first !== '') {
+                return ['vATNumber' => $first];
             }
         }
 

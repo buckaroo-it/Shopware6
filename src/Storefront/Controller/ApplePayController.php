@@ -109,13 +109,6 @@ class ApplePayController extends AbstractPaymentController
                 $salesChannelContext
             );
 
-            if ($cart === null) {
-                return $this->response(
-                    ['message' => $this->trans('buckaroo.button_payment.unknown_error')],
-                    true
-                );
-            }
-
             if ($request->request->has('shippingMethod')) {
                 $cart = $this->updateCartWithSelectedShipping(
                     $cart,
@@ -300,10 +293,6 @@ class ApplePayController extends AbstractPaymentController
         }
 
         $cart = $this->getCartByToken($cartToken, $salesChannelContext);
-
-        if ($cart === null) {
-            throw new \Exception('Cannot find cart', 1);
-        }
 
         if (in_array($request->request->get('page'), ['product', 'cart'])) {
             // Express flow: the guest login performed during cart/update runs under a

@@ -134,9 +134,6 @@ class IdealFastCheckoutController extends AbstractPaymentController
     protected function createOrder(SalesChannelContext $salesChannelContext, string $cartToken)
     {
         $cart = $this->getCartByToken($cartToken, $salesChannelContext);
-        if ($cart === null) {
-            throw new \Exception('Cannot find cart', 1);
-        }
         $order = $this->orderService
             ->setSaleChannelContext($salesChannelContext)
             ->persist($cart);

@@ -32,6 +32,7 @@ class PaymentServiceDecorator
 
     public function __construct(
         OrderConverter $orderConverter,
+        // @phpstan-ignore parameter.deprecatedInterface (no replacement before Shopware 6.7.5)
         TokenFactoryInterfaceV2 $tokenFactoryInterfaceV2,
         EntityRepository $orderRepository,
         SalesChannelContextServiceInterface $salesChannelContextService,
@@ -53,7 +54,9 @@ class PaymentServiceDecorator
      */
     public function assembleSalesChannelContext(string $paymentToken, Context $validationContext): SalesChannelContext
     {
+        // @phpstan-ignore method.deprecatedInterface (no replacement before Shopware 6.7.5)
         $parsedToken = $this->tokenFactoryInterfaceV2->parseToken($paymentToken);
+        // @phpstan-ignore method.deprecatedClass (no replacement before Shopware 6.7.5)
         $transactionId = $parsedToken->getTransactionId();
 
         if ($transactionId === null) {

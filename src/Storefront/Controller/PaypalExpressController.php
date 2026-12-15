@@ -130,10 +130,6 @@ class PaypalExpressController extends AbstractPaymentController
     {
         $cart = $this->getCartByToken($cartToken, $salesChannelContext);
 
-        if ($cart === null) {
-            throw new \Exception('Cannot find cart', 1);
-        }
-
         // Express flow: /buckaroo/paypal/create - and with it the guest login - only
         // runs when PayPal fires a shipping change. When it does not (single saved
         // address, no-shipping cart, newer SDK callback naming) this request still
