@@ -58,6 +58,42 @@ parameters:
             paths:
                 - ./src/Service/PaymentAmountLimitCartValidator.php
                 - ./src/Service/PaymentMethodRuleCartValidator.php
+        # SalesChannelContextServiceParameters gained $imitatingUserId in 6.6.
+        # Shopware 6.5 takes only seven arguments and ignores the extra one at
+        # runtime; the decorator passes null there.
+        -
+            message: '#^Class Shopware\\Core\\System\\SalesChannel\\Context\\SalesChannelContextServiceParameters constructor invoked with 8 parameters, 2\-7 required\.$#'
+            identifier: arguments.count
+            path: ./src/Service/SalesChannelContextServiceDecorator.php
+        # Deprecations reported only against Shopware 6.5 (--check-against lowest),
+        # for APIs that stay available in every supported version:
+        # - getZipcode(): only its return type becomes nullable in 6.6; there is
+        #   no other getter to use instead.
+        # - CustomerLoginEvent: only its interfaces change in 6.6; it is still the
+        #   event to dispatch for a login.
+        # - CartService: becomes final in 6.6; the plugin calls it, never extends it.
+        -
+            message: '#^Call to deprecated method getZipcode\(\) of class Shopware\\Core\\Checkout\\Order\\Aggregate\\OrderAddress\\OrderAddressEntity#'
+            identifier: method.deprecated
+            paths:
+                - ./src/Handlers/AfterPayOld.php
+                - ./src/Handlers/AfterPayPaymentHandler.php
+                - ./src/Handlers/BillinkPaymentHandler.php
+                - ./src/Handlers/In3PaymentHandler.php
+                - ./src/Handlers/In3V2.php
+                - ./src/Handlers/KlarnaKpPaymentHandler.php
+                - ./src/Handlers/KlarnaPaymentHandler.php
+                - ./src/Handlers/PaypalPaymentHandler.php
+        -
+            message: '#deprecated class Shopware\\Core\\Checkout\\Customer\\Event\\CustomerLoginEvent#'
+            identifiers:
+                - method.deprecatedClass
+                - new.deprecatedClass
+            path: ./src/Service/CustomerService.php
+        -
+            message: '#deprecated class Shopware\\Core\\Checkout\\Cart\\SalesChannel\\CartService#'
+            identifier: method.deprecatedClass
+            path: ./src/Service/PaymentMethodRouteDecorator.php
     treatPhpDocTypesAsCertain: false
     # composer.lock is not committed, so every environment resolves its own
     # shopware/core within ">=6.5.8.0 <6.8". Baselined errors that happen not

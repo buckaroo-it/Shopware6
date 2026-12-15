@@ -34,12 +34,25 @@ class SalesChannelContextServiceDecorator implements SalesChannelContextServiceI
                     $parameters->getDomainId(),
                     $parameters->getOriginalContext(),
                     $parameters->getCustomerId(),
-                    $parameters->getImitatingUserId()
+                    $this->getImitatingUserId($parameters)
                 );
             }
         }
 
         return $this->inner->get($parameters);
+    }
+
+    /**
+     * The imitating user id only exists since Shopware 6.6
+     */
+    private function getImitatingUserId(object $parameters): ?string
+    {
+        if (!method_exists($parameters, 'getImitatingUserId')) {
+            return null;
+        }
+        $imitatingUserId = $parameters->getImitatingUserId();
+
+        return is_string($imitatingUserId) ? $imitatingUserId : null;
     }
 
     private function getContextTokenFromRequest(): ?string
