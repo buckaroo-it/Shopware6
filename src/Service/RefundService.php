@@ -260,14 +260,6 @@ class RefundService
     }
 
     /**
-     * @param mixed $customRefundAmount
-     */
-    private function getCustomRefundAmount($customRefundAmount): float
-    {
-        return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
-    }
-
-    /**
      * @param array<mixed> $customFields
      */
     public function getConfigCode(
@@ -568,6 +560,14 @@ class RefundService
             'address' => $remoteIp,
             'type' => IPProtocolVersion::getVersion($remoteIp),
         ];
+    }
+
+    /**
+     * @param mixed $customRefundAmount
+     */
+    private function getCustomRefundAmount($customRefundAmount): float
+    {
+        return is_scalar($customRefundAmount) ? (float) $customRefundAmount : 0.0;
     }
 
     /**
