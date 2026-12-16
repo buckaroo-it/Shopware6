@@ -1,0 +1,25 @@
+{
+    "buckaroo": {
+        "capture": {
+            "invalid_amount": "Der Betrag ist ungültig.",
+            "capture_not_supported": "Für diese Bestellung ist kein Erfassen möglich.",
+            "already_captured": "Diese Bestellung wurde bereits erfasst.",
+            "captured_amount": "%amount% %currency% wurden erfolgreich erfasst.",
+            "general_capture_error": "Beim Erfassen ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+            "capture_in_progress": "Für diese Bestellung wird bereits eine Erfassung durchgeführt.",
+            "capture_pending": "Die Erfassungsanfrage wurde an Buckaroo gesendet und wartet auf Bestätigung."
+        }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Bei der Bearbeitung Ihrer Anfrage ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+        "missing_order_id": "Es wurde keine Bestellung angegeben.",
+        "missing_transaction": "Die Transaktion der Bestellung wurde nicht gefunden.",
+        "klarna_mor": {
+            "unknown_action": "Diese Klarna-Aktion wird nicht unterstützt."
+        },
+        "refund": {
+            "already_refunded": "Diese Bestellung wurde bereits erstattet.",
+            "no_payment_transaction": "Für diese Bestellung gibt es keine Zahlung, die erstattet werden kann."
+        }
+    }
+}

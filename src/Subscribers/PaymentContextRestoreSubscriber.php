@@ -86,16 +86,22 @@ class PaymentContextRestoreSubscriber implements EventSubscriberInterface
             $session = $request->getSession();
             $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $contextToken);
 
-            // Without the per sales channel key, the next request (the finish page) would start a
+            // Without the sales channel in the session, the next request (the finish page) would start a
             // new anonymous context and the customer lands on the register page / empty cart.
-            $salesChannelKey = $this->getSalesChannelTokenKey($request, $contextToken);
-            if ($salesChannelKey !== null) {
-                $session->set($salesChannelKey, $contextToken);
+            // Up to Shopware 6.7.7 the storefront compares the session's sales channel id; from 6.7.8 it
+            // keeps the token per sales channel under "sw-context-token-<salesChannelId>". Set both.
+            $salesChannelId = $this->getBoundSalesChannelId($request, $contextToken);
+            if ($salesChannelId !== null) {
+                $session->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, $salesChannelId);
+                $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN . '-' . $salesChannelId, $contextToken);
             }
         }
     }
 
-    private function getSalesChannelTokenKey(Request $request, string $contextToken): ?string
+    /**
+     * The sales channel the restored context belongs to, only when customers are bound to it.
+     */
+    private function getBoundSalesChannelId(Request $request, string $contextToken): ?string
     {
         if (!$this->systemConfigService->getBool(self::CUSTOMER_BOUND_TO_SALES_CHANNEL)) {
             return null;
@@ -106,15 +112,17 @@ class PaymentContextRestoreSubscriber implements EventSubscriberInterface
         // payment.finalize.transaction is not resolved as a sales channel request,
         // the sales channel is then taken from the stored context of the token
         if (!is_string($salesChannelId) || $salesChannelId === '') {
-            $salesChannelId = $this->connection->fetchOne(
-                'SELECT LOWER(HEX(sales_channel_id)) FROM sales_channel_api_context WHERE token = :token',
-                ['token' => $contextToken]
-            );
+            try {
+                $salesChannelId = $this->connection->fetchOne(
+                    'SELECT LOWER(HEX(sales_channel_id)) FROM sales_channel_api_context WHERE token = :token',
+                    ['token' => $contextToken]
+                );
+            } catch (\Throwable) {
+                return null;
+            }
         }
 
-        return is_string($salesChannelId) && Uuid::isValid($salesChannelId)
-            ? PlatformRequest::HEADER_CONTEXT_TOKEN . '-' . $salesChannelId
-            : null;
+        return is_string($salesChannelId) && Uuid::isValid($salesChannelId) ? $salesChannelId : null;
     }
 
     private function hasOtherLiveContext(Request $request, string $contextToken): bool

@@ -4,22 +4,20 @@ declare(strict_types=1);
 
 namespace Buckaroo\Shopware6\Service;
 
-use Shopware\Core\Framework\Context;
 use Buckaroo\Shopware6\Buckaroo\Client;
-use Buckaroo\Shopware6\Service\UrlService;
-use Shopware\Core\Checkout\Order\OrderEntity;
-use Symfony\Component\HttpFoundation\Request;
-use Buckaroo\Shopware6\Service\TransactionService;
-use Buckaroo\Shopware6\Service\Buckaroo\ClientService;
-use Symfony\Contracts\Translation\TranslatorInterface;
 use Buckaroo\Shopware6\Helpers\Constants\IPProtocolVersion;
+use Buckaroo\Shopware6\Service\Buckaroo\ClientService;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Framework\Context;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class KlarnaMorService
 {
-    public const ACTION_CANCEL_RESERVATION  = 'CancelReservation';
-    public const ACTION_UPDATE_RESERVATION  = 'UpdateReservation';
-    public const ACTION_EXTEND_RESERVATION  = 'ExtendReservation';
-    public const ACTION_ADD_SHIPPING_INFO   = 'AddShippingInfo';
+    public const ACTION_CANCEL_RESERVATION = 'CancelReservation';
+    public const ACTION_UPDATE_RESERVATION = 'UpdateReservation';
+    public const ACTION_EXTEND_RESERVATION = 'ExtendReservation';
+    public const ACTION_ADD_SHIPPING_INFO = 'AddShippingInfo';
 
     public const ALLOWED_ACTIONS = [
         self::ACTION_CANCEL_RESERVATION,
@@ -32,19 +30,21 @@ class KlarnaMorService
      * Maps human-readable Klarna MoR action names to the PHP method names
      * on the Buckaroo SDK's Klarna payment method class.
      */
-    /** Admin snippet key of the success message per action */
+    /**
+     * Admin snippet key of the success message per action
+     */
     private const SUCCESS_MESSAGE_MAP = [
         self::ACTION_CANCEL_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_cancelled',
         self::ACTION_UPDATE_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_updated',
         self::ACTION_EXTEND_RESERVATION => 'buckaroo-payment.klarna_mor.reservation_extended',
-        self::ACTION_ADD_SHIPPING_INFO  => 'buckaroo-payment.klarna_mor.shipping_info_added',
+        self::ACTION_ADD_SHIPPING_INFO => 'buckaroo-payment.klarna_mor.shipping_info_added',
     ];
 
     private const SDK_METHOD_MAP = [
         self::ACTION_CANCEL_RESERVATION => 'cancelReserve',
         self::ACTION_UPDATE_RESERVATION => 'updateReserve',
         self::ACTION_EXTEND_RESERVATION => 'extendReserve',
-        self::ACTION_ADD_SHIPPING_INFO  => 'addShippingInfo',
+        self::ACTION_ADD_SHIPPING_INFO => 'addShippingInfo',
     ];
 
     protected TransactionService $transactionService;
@@ -70,9 +70,6 @@ class KlarnaMorService
     /**
      * Execute a Klarna MoR DataRequest fulfillment action.
      *
-     * @param Request $request
-     * @param OrderEntity $order
-     * @param Context $context
      * @param string $action One of the ACTION_* constants
      * @param array<mixed> $extraPayload Optional additional payload fields
      *
@@ -87,7 +84,7 @@ class KlarnaMorService
     ): array {
         if (!in_array($action, self::ALLOWED_ACTIONS, true)) {
             return [
-                'status'  => false,
+                'status' => false,
                 'message' => $this->translator->trans('buckaroo-payment.klarna_mor.unknown_action'),
             ];
         }
@@ -100,7 +97,7 @@ class KlarnaMorService
 
         if (empty($dataRequestKey)) {
             return [
-                'status'  => false,
+                'status' => false,
                 'message' => $this->translator->trans('buckaroo-payment.klarna_mor.missing_data_request_key'),
             ];
         }
@@ -121,24 +118,19 @@ class KlarnaMorService
 
         if ($response->isSuccess()) {
             return [
-                'status'  => true,
+                'status' => true,
                 'message' => $this->translator->trans(self::SUCCESS_MESSAGE_MAP[$action]),
             ];
         }
 
         return [
-            'status'  => false,
+            'status' => false,
             'message' => $response->getSomeError(),
-            'code'    => $response->getStatusCode(),
+            'code' => $response->getStatusCode(),
         ];
     }
 
     /**
-     * @param Request $request
-     * @param OrderEntity $order
-     * @param Context $context
-     * @param string $dataRequestKey
-     *
      * @return array<mixed>
      */
     private function getCommonPayload(
@@ -150,22 +142,20 @@ class KlarnaMorService
         $currency = $order->getCurrency();
 
         return [
-            'order'          => $order->getOrderNumber(),
-            'invoice'        => $order->getOrderNumber(),
-            'currency'       => $currency !== null ? $currency->getIsoCode() : 'EUR',
+            'order' => $order->getOrderNumber(),
+            'invoice' => $order->getOrderNumber(),
+            'currency' => $currency !== null ? $currency->getIsoCode() : 'EUR',
             'dataRequestKey' => $dataRequestKey,
-            'pushURL'        => $this->urlService->getPushUrlForOrder($order, $context),
-            'clientIP'       => $this->getIp($request),
+            'pushURL' => $this->urlService->getPushUrlForOrder($order, $context),
+            'clientIP' => $this->getIp($request),
             'additionalParameters' => [
                 'orderTransactionId' => $this->getLastTransactionId($order),
-                'orderId'            => $order->getId(),
+                'orderId' => $order->getId(),
             ],
         ];
     }
 
     /**
-     * @param Request $request
-     *
      * @return array<mixed>
      */
     private function getIp(Request $request): array
@@ -174,7 +164,7 @@ class KlarnaMorService
 
         return [
             'address' => $remoteIp,
-            'type'    => IPProtocolVersion::getVersion($remoteIp),
+            'type' => IPProtocolVersion::getVersion($remoteIp),
         ];
     }
 
@@ -188,6 +178,7 @@ class KlarnaMorService
         if ($transaction === null) {
             throw new \UnexpectedValueException('Cannot find last transaction on order', 1);
         }
+
         return $transaction->getId();
     }
 

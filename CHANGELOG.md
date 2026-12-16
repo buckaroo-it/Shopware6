@@ -507,7 +507,6 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 - BTI-1453 Installer file operations now use the system temp directory, for better support of clustered and read-only environments.
 - BTI-1455 Faster plugin installation and updates by loading payment method icons in a single query.
 - BTI-1627 Improved logging of push messages.
-- BTI-1837 Redesigned the plugin settings: a payment method overview with a Live / Test / Off control per method, labels and help texts in line with the Magento 2 and WooCommerce plugins, switches for on/off settings, an on/off switch for every express checkout button, and settings without effect removed. Per sales channel, the settings show and can restore the values inherited from All Sales Channels. Existing settings are converted.
 - BTI-1881 Improved processing of push messages.
 - BTI-1883 Improved handling of duplicate push messages.
 - BTI-1936 General security improvements.
@@ -517,36 +516,78 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 - BTI-1592 Fixed Apple Pay, Google Pay and PayPal express checkout buttons being shown when the payment method itself is disabled.
 - BTI-1699 Fixed PHP 8.4 deprecation notices and a PHPStan error.
-- BTI-1837 Fixed "Order status after payment" set to Done leaving paid orders In progress.
 - BTI-1856 Fixed PHP 8.2+ deprecation notices on the product, cart and checkout pages.
 - BTI-1857 Fixed bin/console dal:validate failing on the Buckaroo transaction entity definition.
 - BTI-1858 Fixed the Advanced Configuration and Language fields showing no label in the plugin settings in the Administration.
-- BTI-1909 Fixed Hosted Fields, iDEAL and Riverty settings of a sales channel not being used for its orders.
 - BTI-1934 Fixed push messages not reaching Shopware in headless setups (sales channels of type API).
-- BTI-1938 Fixed PayPerEmail payment links expiring the same day when "Due date (in days)" is empty or 0.
 - BTI-1953 Fixed Klarna (MoR) capture failing.
 
-# 3.9.0
-
-## Added / Improved
-
-- BTI-1987 Minimum and maximum order amount for every payment method, per sales channel. A payment method is only offered when the order amount (including VAT and shipping) is within the range, on the checkout page, when the payment method of an order is changed and in the Store API. Without values nothing changes.
-- BTI-1988 Apple Pay express button settings: choose the colour (Black, White or White outline) and text of the button, with a live preview in the plugin settings. The defaults keep the button as it was (Black, Plain).
-- BTI-1989 Google Pay express button settings: choose the colour (Black or White) and text of the button, with a live preview in the plugin settings. The button text is shown in the language of the storefront, also in the preview. The defaults keep the button as it was (Black, "Buy with"); the former "Default" colour is converted to Black, which looks the same.
-- BTI-1990 PayPal Express button settings: choose the colour, shape and text of the button, with a live preview in the plugin settings.
-- BTI-2223 The Live/Test/Off switch on the payment method cards in the plugin settings is now centered, with a "Configure" link below it instead of a settings icon next to it. In French, "Off" is now "Inactif".
-- BTI-2262 Reviewed and improved all plugin texts in English, Dutch, German and French: the checkout, the PayPerEmail pages, the plugin settings, the Buckaroo Payment tab of orders and the payment method names and descriptions. Missing translations were added and the Dutch checkout texts now use "je" instead of "u". Texts that were only shown in English are now translated, such as the credit card and Bancontact card fields, the express checkout error messages, the shipping, payment fee and VAT lines in the refund list and the messages after a refund, capture, paylink or Klarna action. The payment fee next to a payment method in the checkout is now formatted like the shop's other prices, and the Buckaroo Payment tab of orders shows payment method names instead of Buckaroo's codes. Unused texts were removed.
+# 3.8.1
 
 ## Fixed
 
-- BTI-1939 Removed the Billink setting "Create invoice after shipment", which had no effect. The invoice is still created right after a successful Billink payment.
-- BTI-2061 Fixed settings that depend on a switch, such as the PayPal Express button settings, not appearing in Shopware 6.5 when the switch is turned on, until the settings were saved.
-- BTI-2062 Fixed the PayPal Express, Apple Pay, Google Pay and iDEAL | Wero Fast Checkout buttons missing on product pages without a layout in Shopware 6.5 (since 3.5.0).
-- BTI-2123 Fixed a console error on the Buckaroo Payment tab of orders without custom fields (e.g. iDEAL orders). The tab now sets up the Klarna and pay link options for these orders too.
-- BTI-2152 Fixed the plugin settings on newer Shopware versions: dropdown labels shown twice on Shopware 6.7.4, and missing help texts, misaligned switch help icons and uneven spacing between settings on Shopware 6.7.5 and newer, and links to Buckaroo Plaza in help texts opening in the same tab. These links are now shown below the Store key, Secret key, Hosted Fields and Google Pay settings and open in a new tab.
-- BTI-2124 The request that loads the Buckaroo transactions of an order now returns a 404 JSON error (`buckaroo-payment.missing_order_id`) instead of a server error when no order id is sent, like the other Buckaroo order actions.
+- BTI-2060 Fixed customers being logged out with an empty cart after returning from the payment page when customers are bound to a sales channel.
 
-## Removed
+# 3.8.2
 
-- BTI-2010 Removed the payment method Payconiq (discontinued). On update, Payconiq is deactivated and removed from all sales channels, and its settings are deleted. Existing Payconiq orders stay available in the Administration.
+## Fixed
+
+- BTI-2219 Fixed subscription invoice pushes being rejected ("no push mutation type or transaction type"), which stopped recurring subscription orders from being created and marked as paid.
+
+# 3.9.0
+
+## Added
+
+- BTI-2265 Added support for Shopware 6.6.10.33 and 6.7.17.0.
+- BTI-1826 Added Hosted Fields for Bancontact, replacing the phased-out Client Side Encryption setting. Bancontact card details are entered in the checkout using the Client ID and Client Secret of "Cards (Hosted Fields)". When disabled, customers are redirected to Buckaroo.
+- BTI-1987 Added a configurable minimum and maximum order amount per payment method, per sales channel. A payment method is only offered when the order amount (including VAT and shipping) is within the range. Without values nothing changes.
+- BTI-1988 Added button style and button type settings for the Apple Pay express button, with a live preview. The defaults keep the button as it was (Black, Plain).
+- BTI-1989 Added a button type setting and a preview for the Google Pay express button. The "Default" style option is removed, and existing shops using it switch to Black.
+- BTI-1990 Added button style, shape and type settings for the PayPal Express button, with a preview.
+- BTI-2227 Added support for the Shopware Customer scope setting "Bind customers to Sales Channel", so customers return to the correct Sales Channel after a redirect payment.
+
+## Changed
+
+- BTI-1837 Restructured the plugin menu and settings in the Administration, with clearer grouping, labels and help texts. Existing settings are converted.
+- BTI-2223 Centered the Live/Test/Off control on the payment method cards and moved the settings icon to the top-right corner of the card.
+- BTI-2193 Updated the Pay By Bank logo.
+- BTI-1939 Removed the leftover Billink setting "Create invoice after shipment", which no longer had any effect.
+- BTI-1957 Removed the unused "Consumer financial warning" setting of Riverty, In3 and Billink, which no longer had any effect. The checkout looks and works the same as before.
+- BTI-2010 Removed the deprecated payment method Payconiq. On update, Payconiq is deactivated and removed from all sales channels, and its settings are deleted. Existing Payconiq orders stay available in the Administration.
+
+## Fixed
+
+- BTI-2015 PayPal payments from headless (Store API) sales channels no longer fail with status 491 "can't be captured in current state".
+- BTI-2204 iDEAL | Wero Fast Checkout orders no longer stay Open because the push was rejected with "Signature from push is incorrect".
+- BTI-1893 The "Paid in test mode" notice is shown again on orders in Shopware 6.6 and 6.7.
+- BTI-2124 The getBuckarooTransaction route now returns a clear error instead of an HTTP 500 when the order id is missing.
+- BTI-2123 The Buckaroo Payment tab no longer throws a JavaScript error for orders without custom fields.
+- BTI-2152 Plugin settings no longer show duplicate labels or miss their help texts on Shopware 6.7.4 and newer.
+- BTI-2061 Settings that depend on a switch now appear right away in Shopware 6.5, without saving first.
+- BTI-2062 Express buttons are shown on the product page again in Shopware 6.5.
+- BTI-2294 Klarna (KP) refunds from the Administration no longer fail with "The following article numbers are unknown or not pending".
+- BTI-2296 Orders paid with a gift card and iDEAL | Wero now get the status Refunded after a full refund, instead of staying on "Refunded (partially)".
+- BTI-1837 Fixed "Order status after payment" set to Done leaving paid orders In progress.
+- BTI-1909 Fixed Hosted Fields, iDEAL and Riverty settings of a sales channel not being used for its orders.
+- BTI-1938 Fixed PayPerEmail payment links expiring the same day when "Due date (in days)" is empty or 0.
+- Fixed refunds from the Administration being refused for orders with a discount or promotion.
+- Fixed error messages of refund, capture, pay link and Klarna actions in the Administration showing a translation key instead of a text.
+- Fixed the Submit button and Cancel link of the card and Bancontact payment forms not being translated.
+- Fixed the Capture button on the Buckaroo Payment tab missing when the Administration content language is not the system language.
+- Fixed PayPerEmail being shown as "Belfius": the default title is now "PayPerEmail", and shops that kept the old default are updated.
+
+## Improved
+
+- BTI-1887, BTI-1888, BTI-1894, BTI-1895 General stability improvements to payment processing and input validation.
+
+## Maintenance
+
+- BTI-2125 Resolved the PHPStan errors on the 3.8.x release line.
+- BTI-2186 Fixed the failing Extension Verifier check after the shopware-cli update.
+
+# 3.10.0
+
+## Changed
+
+- BTI-2262 Reviewed and improved all plugin texts in English, Dutch, German and French: the checkout, the PayPerEmail pages, the plugin settings, the Buckaroo Payment tab of orders and the payment method names and descriptions. Missing translations were added and the Dutch checkout texts now use "je" instead of "u". Texts that were only shown in English are now translated, such as the credit card and Bancontact card fields, the express checkout error messages, the shipping, payment fee and VAT lines in the refund list and the messages after a refund, capture, paylink or Klarna action. The payment fee next to a payment method in the checkout is now formatted like the shop's other prices, and the Buckaroo Payment tab of orders shows payment method names instead of Buckaroo's codes. Unused texts were removed.
 - BTI-2262 Removed the unused storefront templates `storefront/buckaroo/payment_methods.html.twig` and `storefront/page/finalize.html.twig`. Themes or plugins that extend or include them need to be updated.

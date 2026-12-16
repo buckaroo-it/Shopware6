@@ -41,6 +41,7 @@ class AdminActionControllerErrorResponseTest extends TestCase
     /**
      * @dataProvider failureProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failureProvider')]
     public function testRefundFailureReturnsGenericJsonError(\Throwable $failure): void
     {
         $refundService = $this->createMock(RefundService::class);
@@ -60,6 +61,7 @@ class AdminActionControllerErrorResponseTest extends TestCase
     /**
      * @dataProvider failureProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failureProvider')]
     public function testCaptureFailureReturnsGenericJsonError(\Throwable $failure): void
     {
         $captureService = $this->createMock(CaptureService::class);
@@ -79,6 +81,7 @@ class AdminActionControllerErrorResponseTest extends TestCase
     /**
      * @dataProvider failureProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failureProvider')]
     public function testPaylinkFailureReturnsGenericJsonError(\Throwable $failure): void
     {
         $payLinkService = $this->createMock(PayLinkService::class);
@@ -103,6 +106,7 @@ class AdminActionControllerErrorResponseTest extends TestCase
     /**
      * @dataProvider failureProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failureProvider')]
     public function testKlarnaFailureReturnsGenericJsonError(\Throwable $failure): void
     {
         $klarnaMorService = $this->createMock(KlarnaMorService::class);

@@ -1,0 +1,25 @@
+{
+    "buckaroo": {
+        "capture": {
+            "invalid_amount": "The amount is not valid.",
+            "capture_not_supported": "Capturing is not supported for this order.",
+            "already_captured": "This order has already been captured.",
+            "captured_amount": "Successfully captured %amount% %currency%.",
+            "general_capture_error": "An error occurred while processing the capture. Please try again.",
+            "capture_in_progress": "A capture for this order is already in progress.",
+            "capture_pending": "The capture request was sent to Buckaroo and is awaiting confirmation."
+        }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "An error occurred while processing your request. Please try again.",
+        "missing_order_id": "No order was specified.",
+        "missing_transaction": "The order transaction could not be found.",
+        "klarna_mor": {
+            "unknown_action": "This Klarna action is not supported."
+        },
+        "refund": {
+            "already_refunded": "This order has already been refunded.",
+            "no_payment_transaction": "There is no payment to refund for this order."
+        }
+    }
+}

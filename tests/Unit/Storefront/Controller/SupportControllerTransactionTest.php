@@ -29,6 +29,7 @@ class SupportControllerTransactionTest extends TestCase
      *
      * @param array<string, mixed> $body
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('missingOrderIdProvider')]
     public function testMissingOrderIdReturnsJsonError(array $body): void
     {
         $transactionService = $this->createMock(BuckarooTransactionService::class);

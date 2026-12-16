@@ -41,6 +41,7 @@ class PaymentHandlerLegacyTestModeMarkerTest extends TestCase
     /**
      * @dataProvider responsesWithTestFlag
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('responsesWithTestFlag')]
     public function testPaymentResponseDoesNotWriteTheTestModeMarker(bool $hasRedirect): void
     {
         $checkoutHelper = $this->createMock(CheckoutHelper::class);

@@ -16,9 +16,6 @@ class Creditcards extends AbstractPayment
         return 'creditcards';
     }
 
-    /**
-     * @return string
-     */
     public function getVersion(): string
     {
         return '2';
@@ -26,8 +23,6 @@ class Creditcards extends AbstractPayment
 
     /**
      * {@inheritDoc}
-     *
-     * @return string
      */
     public function getName(): string
     {
@@ -36,8 +31,6 @@ class Creditcards extends AbstractPayment
 
     /**
      * {@inheritDoc}
-     *
-     * @return string
      */
     public function getDescription(): string
     {
@@ -46,24 +39,18 @@ class Creditcards extends AbstractPayment
 
     /**
      * {@inheritDoc}
-     *
-     * @return string
      */
     public function getPaymentHandler(): string
     {
         return CreditcardsPaymentHandler::class;
     }
 
-
-
     /**
      * {@inheritDoc}
-     *
-     * @return string
      */
     public function getMedia(): string
     {
-        return __DIR__  . '/../Resources/views/storefront/buckaroo/payments/creditcards.svg';
+        return __DIR__ . '/../Resources/views/storefront/buckaroo/payments/creditcards.svg';
     }
 
     /**
@@ -75,19 +62,19 @@ class Creditcards extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name'        => 'Kredit- und Debitkarte',
+                'name' => 'Kredit- und Debitkarte',
                 'description' => 'Bezahlen mit Kredit- oder Debitkarte',
             ],
             'en-GB' => [
-                'name'        => $this->getName(),
+                'name' => $this->getName(),
                 'description' => $this->getDescription(),
             ],
             'nl-NL' => [
-                'name'        => 'Credit- en debitcard',
+                'name' => 'Credit- en debitcard',
                 'description' => 'Betalen met credit- of debitcard',
             ],
             'fr-FR' => [
-                'name'        => 'Carte de crédit et de débit',
+                'name' => 'Carte de crédit et de débit',
                 'description' => 'Payer par carte de crédit ou de débit',
             ],
         ];
@@ -95,8 +82,6 @@ class Creditcards extends AbstractPayment
 
     /**
      * {@inheritDoc}
-     *
-     * @return string
      */
     public function getType(): string
     {

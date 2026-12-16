@@ -10,7 +10,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
-use Shopware\Core\System\SystemConfig\SystemConfigEntity;
 
 /**
  * Checks minimum / maximum order amount settings before they are saved.
@@ -36,7 +35,7 @@ class PaymentAmountLimitConfigValidator
 
     /**
      * @param array<string, mixed> $valuesBySalesChannel values to save, keyed by sales
-     *        channel id; "All Sales Channels" uses the key "null" or ""
+     *                                                   channel id; "All Sales Channels" uses the key "null" or ""
      */
     public function validate(array $valuesBySalesChannel, Context $context): void
     {
@@ -131,13 +130,11 @@ class PaymentAmountLimitConfigValidator
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('configurationKey', $keys));
 
+        /** @var SystemConfigCollection $entries */
         $entries = $this->systemConfigRepository->search($criteria, $context)->getEntities();
 
         $stored = [];
         foreach ($entries as $entry) {
-            if (!$entry instanceof SystemConfigEntity) {
-                continue;
-            }
             $scope = self::toScope((string) $entry->getSalesChannelId());
             $stored[$scope][$entry->getConfigurationKey()] = $entry->getConfigurationValue();
         }

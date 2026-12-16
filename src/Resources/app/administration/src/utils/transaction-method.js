@@ -64,7 +64,9 @@ export function getTransactionMethodName(code, translate) {
     }
 
     if (TRANSLATED_NAMES[key]) {
-        return translate(`buckaroo-payment.transactionHistory.methods.${TRANSLATED_NAMES[key]}`);
+        return translate(
+            `buckaroo-payment.transactionHistory.methods.${TRANSLATED_NAMES[key]}`
+        );
     }
 
     return code;

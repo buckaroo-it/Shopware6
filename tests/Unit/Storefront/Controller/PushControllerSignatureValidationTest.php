@@ -11,6 +11,7 @@ use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\InvoiceService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SettingsService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
@@ -614,7 +615,8 @@ class PushControllerSignatureValidationTest extends TestCase
             $orderService,
             $customerService,
             $processedPushService,
-            $this->untouchable(SalesChannelContextServiceInterface::class)
+            $this->untouchable(SalesChannelContextServiceInterface::class),
+            $this->createMock(RefundPushService::class)
         );
 
         $translator = $this->createMock(TranslatorInterface::class);

@@ -5,42 +5,42 @@ declare(strict_types=1);
 namespace Buckaroo\Shopware6\Storefront\Controller;
 
 use Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderEntity;
-use Psr\Log\LoggerInterface;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\Order\OrderStates;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
-use Symfony\Component\HttpFoundation\Request;
-use Buckaroo\Shopware6\Helpers\CheckoutHelper;
-use Buckaroo\Shopware6\Helpers\GatewayHelper;
-use Buckaroo\Shopware6\Service\InvoiceService;
-use Symfony\Component\Routing\Annotation\Route;
-use Buckaroo\Shopware6\Events\PushProcessingEvent;
-use Buckaroo\Shopware6\Service\TransactionService;
-use Symfony\Component\HttpFoundation\JsonResponse;
-use Buckaroo\Shopware6\Handlers\IdealQrPaymentHandler;
-use Buckaroo\Shopware6\Service\StateTransitionService;
-use Buckaroo\Shopware6\Helpers\Constants\ResponseStatus;
-use Buckaroo\Shopware6\Helpers\KlarnaKpCaptureDetector;
-use Buckaroo\Shopware6\Service\CaptureService;
-use Shopware\Storefront\Controller\StorefrontController;
-use Buckaroo\Shopware6\Service\SignatureValidationService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository;
 use Buckaroo\Shopware6\Events\PushPaymentStateChangeEvent;
-use Shopware\Core\Checkout\Payment\PaymentException;
-use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
-use Buckaroo\Shopware6\Service\OrderService;
+use Buckaroo\Shopware6\Events\PushProcessingEvent;
+use Buckaroo\Shopware6\Handlers\IdealQrPaymentHandler;
+use Buckaroo\Shopware6\Helpers\CheckoutHelper;
+use Buckaroo\Shopware6\Helpers\Constants\ResponseStatus;
+use Buckaroo\Shopware6\Helpers\GatewayHelper;
+use Buckaroo\Shopware6\Helpers\KlarnaKpCaptureDetector;
+use Buckaroo\Shopware6\Service\CaptureService;
 use Buckaroo\Shopware6\Service\CustomerService;
+use Buckaroo\Shopware6\Service\InvoiceService;
+use Buckaroo\Shopware6\Service\KlarnaMorService;
+use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
+use Buckaroo\Shopware6\Service\SignatureValidationService;
+use Buckaroo\Shopware6\Service\StateTransitionService;
+use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\OrderStates;
+use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Storefront\Controller\StorefrontController;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Annotation\Route;
 
 class PushController extends StorefrontController
 {
-
     public const AUTHORIZE_REQUESTS = [
         'I872',
         'V054',
@@ -51,7 +51,7 @@ class PushController extends StorefrontController
         'I072',
         'I069',
         'I106',
-        'I108'
+        'I108',
     ];
 
     /**
@@ -114,11 +114,12 @@ class PushController extends StorefrontController
         'brq_primary_service',
         'brq_transaction_type',
         'brq_mutationtype',
+        'brq_Type',
+        'brq_InvoiceNumber',
+        'brq_InvoiceStatusCode',
+        'brq_Event',
+        'brq_IsPaid',
     ];
-
-    private LoggerInterface $logger;
-
-    private CheckoutHelper $checkoutHelper;
 
     protected SignatureValidationService $signatureValidationService;
 
@@ -133,11 +134,18 @@ class PushController extends StorefrontController
     protected IdealQrOrderRepository $idealQrRepository;
 
     protected OrderService $orderService;
+
     protected CustomerService $customerService;
 
     protected ProcessedPushService $processedPushService;
 
+    private LoggerInterface $logger;
+
+    private CheckoutHelper $checkoutHelper;
+
     private SalesChannelContextServiceInterface $salesChannelContextService;
+
+    private RefundPushService $refundPushService;
 
     public function __construct(
         SignatureValidationService $signatureValidationService,
@@ -152,19 +160,21 @@ class PushController extends StorefrontController
         CustomerService $customerService,
         ProcessedPushService $processedPushService,
         SalesChannelContextServiceInterface $salesChannelContextService,
+        RefundPushService $refundPushService,
     ) {
         $this->signatureValidationService = $signatureValidationService;
-        $this->transactionService         = $transactionService;
-        $this->stateTransitionService     = $stateTransitionService;
-        $this->invoiceService        = $invoiceService;
-        $this->checkoutHelper        = $checkoutHelper;
-        $this->logger                = $logger;
-        $this->eventDispatcher       = $eventDispatcher;
-        $this->idealQrRepository     = $idealQrRepository;
+        $this->transactionService = $transactionService;
+        $this->stateTransitionService = $stateTransitionService;
+        $this->invoiceService = $invoiceService;
+        $this->checkoutHelper = $checkoutHelper;
+        $this->logger = $logger;
+        $this->eventDispatcher = $eventDispatcher;
+        $this->idealQrRepository = $idealQrRepository;
         $this->orderService = $orderService;
         $this->customerService = $customerService;
         $this->processedPushService = $processedPushService;
         $this->salesChannelContextService = $salesChannelContextService;
+        $this->refundPushService = $refundPushService;
     }
 
     /**
@@ -184,13 +194,54 @@ class PushController extends StorefrontController
      * sales channel's secret key. No admin API authentication is required, which is the same
      * trust model Shopware uses for its own unauthenticated /api endpoints.
      */
-    #[Route(path: UrlService::API_PUSH_PATH . "/{salesChannelId}", defaults: ['_routeScope' => ['api'], 'auth_required' => false], requirements: ['salesChannelId' => '[0-9a-fA-F]{32}'], name: "api.buckaroo.push", methods: ["POST"])]
+    #[Route(path: UrlService::API_PUSH_PATH . '/{salesChannelId}', defaults: ['_routeScope' => ['api'], 'auth_required' => false], requirements: ['salesChannelId' => '[0-9a-fA-F]{32}'], name: 'api.buckaroo.push', methods: ['POST'])]
     public function pushBuckarooApi(string $salesChannelId, Request $request, Context $context): JsonResponse
     {
         return $this->pushBuckaroo(
             $request,
             $this->createPushSalesChannelContext(strtolower($salesChannelId), $context)
         );
+    }
+
+    #[Route(path: '/buckaroo/push', defaults: ['_routeScope' => ['storefront']], options: ['seo' => false], name: 'buckaroo.payment.push', methods: ['POST'])]
+    public function pushBuckaroo(Request $request, SalesChannelContext $salesChannelContext): JsonResponse
+    {
+        $claimedPushKey = null;
+
+        try {
+            return $this->handlePush($request, $salesChannelContext, $claimedPushKey);
+        } catch (\Throwable $exception) {
+            // Processing did not complete, so Buckaroo's retry of this push must not be ignored.
+            if ($claimedPushKey !== null) {
+                $this->releaseProcessedPush($claimedPushKey);
+            }
+            throw $exception;
+        }
+    }
+
+    protected function isIdealQrRequest(Request $request): bool
+    {
+        $invoice = $request->request->get('brq_invoicenumber');
+
+        return is_string($invoice) && strpos($invoice, IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX) !== false;
+    }
+
+    protected function isIdealFastCheckout(Request $request): bool
+    {
+        $transactionFlow = $request->request->get('brq_SERVICE_ideal_TransactionFlow');
+
+        return $transactionFlow === 'Fast_Checkout';
+    }
+
+    protected function getIdealQrEntity(Request $request, SalesChannelContext $salesChannelContext): ?IdealQrOrderEntity
+    {
+        if (!is_scalar($request->request->get('brq_invoicenumber'))) {
+            return null;
+        }
+
+        $invoice = str_replace(IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX, '', (string) $request->request->get('brq_invoicenumber'));
+
+        return $this->idealQrRepository->findByInvoice((int) $invoice, $salesChannelContext);
     }
 
     /**
@@ -213,38 +264,14 @@ class PushController extends StorefrontController
         );
     }
 
-    /**
-     * @param Request $request
-     * @param SalesChannelContext $salesChannelContext
-     *
-     * @return JsonResponse
-     */
-    #[Route(path: "/buckaroo/push", defaults: ['_routeScope' => ['storefront']], options: ["seo" => false], name: "buckaroo.payment.push", methods: ["POST"])]
-    public function pushBuckaroo(Request $request, SalesChannelContext $salesChannelContext): JsonResponse
-    {
-        $claimedPushKey = null;
-
-        try {
-            return $this->handlePush($request, $salesChannelContext, $claimedPushKey);
-        } catch (\Throwable $exception) {
-            // Processing did not complete, so Buckaroo's retry of this push must not be ignored.
-            if ($claimedPushKey !== null) {
-                $this->releaseProcessedPush($claimedPushKey);
-            }
-            throw $exception;
-        }
-    }
-
     private function handlePush(
         Request $request,
         SalesChannelContext $salesChannelContext,
         ?string &$claimedPushKey
     ): JsonResponse {
+        $this->logger->info(__METHOD__ . '|1|', $this->getPushLogContext($request));
 
-
-        $this->logger->info(__METHOD__ . "|1|", $this->getPushLogContext($request));
-
-        $salesChannelId     = $salesChannelContext->getSalesChannelId();
+        $salesChannelId = $salesChannelContext->getSalesChannelId();
 
         /*
          * The Buckaroo signature is the only thing that authenticates a push. It is therefore
@@ -257,7 +284,8 @@ class PushController extends StorefrontController
             $request,
             $salesChannelId
         )) {
-            $this->logger->info(__METHOD__ . "|5|");
+            $this->logger->info(__METHOD__ . '|5|');
+
             return $this->response('buckaroo.messages.signatureIncorrect', false);
         }
 
@@ -265,37 +293,39 @@ class PushController extends StorefrontController
         $pushData = $this->signatureValidationService->getSignedPushData($request);
 
         if (!$this->isPushMessage($pushData)) {
-            $this->logger->warning(__METHOD__ . "|Push rejected: no push mutation type or transaction type|");
+            $this->logger->warning(__METHOD__ . '|Push rejected: no push mutation type or transaction type|');
+
             return $this->response('buckaroo.messages.paymentError', false);
         }
 
         $pushKey = $this->getProcessedPushKey($pushData);
         if ($pushKey === null) {
-            $this->logger->warning(__METHOD__ . "|Push rejected: no transaction key or status code|");
+            $this->logger->warning(__METHOD__ . '|Push rejected: no transaction key or status code|');
+
             return $this->response('buckaroo.messages.paymentError', false);
         }
 
-        $status             = $this->getPushValue($pushData, 'brq_statuscode');
-        $context            = $salesChannelContext->getContext();
+        $status = $this->getPushValue($pushData, 'brq_statuscode');
+        $context = $salesChannelContext->getContext();
 
-        $brqAmount          = (float)$request->request->get('brq_amount');
-        $brqOrderId         = (string)$request->request->get('ADD_orderId');
+        $brqAmount = (float) $request->request->get('brq_amount');
+        $brqOrderId = (string) $request->request->get('ADD_orderId');
         if ($request->request->has('brq_AdditionalParameters_orderId')) {
-            $brqOrderId = (string)$request->request->get('brq_AdditionalParameters_orderId');
+            $brqOrderId = (string) $request->request->get('brq_AdditionalParameters_orderId');
         }
 
-        $brqAmountCredit    = (float)$request->request->get('brq_amount_credit', 0);
-        $brqInvoicenumber   = (string)$request->request->get('brq_invoicenumber');
-        $orderTransactionId = (string)$request->request->get('ADD_orderTransactionId');
+        $brqAmountCredit = (float) $request->request->get('brq_amount_credit', 0);
+        $brqInvoicenumber = (string) $request->request->get('brq_invoicenumber');
+        $orderTransactionId = (string) $request->request->get('ADD_orderTransactionId');
         if ($request->request->has('brq_AdditionalParameters_orderTransactionId')) {
-            $orderTransactionId = (string)$request->request->get('brq_AdditionalParameters_orderTransactionId');
+            $orderTransactionId = (string) $request->request->get('brq_AdditionalParameters_orderTransactionId');
         }
 
         $brqTransactionType = $this->getPushValue($pushData, 'brq_transaction_type');
-        $paymentMethod      = (string)$request->request->get('brq_primary_service');
-        $mutationType       = $this->getPushValue($pushData, 'brq_mutationtype');
-        $brqPaymentMethod   = (string)$request->request->get('brq_transaction_method');
-        $originalTransactionKey   = $this->getPushValue($pushData, 'brq_transactions');
+        $paymentMethod = (string) $request->request->get('brq_primary_service');
+        $mutationType = $this->getPushValue($pushData, 'brq_mutationtype');
+        $brqPaymentMethod = (string) $request->request->get('brq_transaction_method');
+        $originalTransactionKey = $this->getPushValue($pushData, 'brq_transactions');
 
         if ($this->isIdealQrRequest($request)) {
             $entity = $this->getIdealQrEntity($request, $salesChannelContext);
@@ -308,21 +338,22 @@ class PushController extends StorefrontController
         // Fallback: If orderId or orderTransactionId are missing, try to lookup by order number
         if (empty($brqOrderId) || empty($orderTransactionId)) {
             if (!empty($brqInvoicenumber)) {
-                $this->logger->info(__METHOD__ . "|Attempting order lookup by invoice number|" . $brqInvoicenumber);
+                $this->logger->info(__METHOD__ . '|Attempting order lookup by invoice number|' . $brqInvoicenumber);
                 $order = $this->checkoutHelper->getOrderByOrderNumber($brqInvoicenumber, $context, $salesChannelId);
                 if ($order !== null) {
                     $brqOrderId = $order->getId();
                     $lastTransactionId = $this->transactionService->getLastTransactionId($order);
                     if ($lastTransactionId !== null) {
                         $orderTransactionId = $lastTransactionId;
-                        $this->logger->info(__METHOD__ . "|Order found by invoice number|orderId:" . $brqOrderId . "|transactionId:" . $orderTransactionId);
+                        $this->logger->info(__METHOD__ . '|Order found by invoice number|orderId:' . $brqOrderId . '|transactionId:' . $orderTransactionId);
                     }
                 }
             }
         }
 
         if (empty($brqOrderId) || empty($orderTransactionId)) {
-            $this->logger->warning(__METHOD__ . "|Missing order or transaction ID|orderId:" . $brqOrderId . "|transactionId:" . $orderTransactionId . "|invoice:" . $brqInvoicenumber);
+            $this->logger->warning(__METHOD__ . '|Missing order or transaction ID|orderId:' . $brqOrderId . '|transactionId:' . $orderTransactionId . '|invoice:' . $brqInvoicenumber);
+
             return $this->response('buckaroo.messages.paymentError', false);
         }
 
@@ -353,8 +384,17 @@ class PushController extends StorefrontController
         );
         $this->eventDispatcher->dispatch($event);
 
+        // An invoice push is complete once its PushProcessingEvent listeners (the Subscriptions
+        // plugin) have run, and nothing below applies to it. Its claim is kept, so a Buckaroo
+        // retry of the same invoice event is not handled twice; a failure still releases it in
+        // pushBuckaroo(), so a retry after an error is processed.
+        if ($this->isInvoicePush($pushData)) {
+            return $this->response('buckaroo.messages.pushInterrupted');
+        }
+
         if (!$event->canContinue()) {
             $this->releaseProcessedPush($pushKey);
+
             return $this->response('buckaroo.messages.pushInterrupted');
         }
         // end handle event
@@ -365,16 +405,16 @@ class PushController extends StorefrontController
             $this->setStatusAuthorized($orderTransactionId, $salesChannelContext, $request, $status);
         }
 
-        //skip mutationType Informational except for group transactions
+        // skip mutationType Informational except for group transactions
         if (
-            $mutationType === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL &&
-            $brqTransactionType !== "I150"
+            $mutationType === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
+            && $brqTransactionType !== 'I150'
         ) {
-            $this->logger->info(__METHOD__ . "|5.1|");
+            $this->logger->info(__METHOD__ . '|5.1|');
             $data = [
                 'originalTransactionKey' => $originalTransactionKey,
-                'brqPaymentMethod'       => $brqPaymentMethod,
-                'brqInvoicenumber'       => $brqInvoicenumber,
+                'brqPaymentMethod' => $brqPaymentMethod,
+                'brqInvoicenumber' => $brqInvoicenumber,
             ];
 
             // For Klarna (MoR), the informational authorize push carries the DataRequestKey
@@ -410,78 +450,55 @@ class PushController extends StorefrontController
         }
 
         if ($brqTransactionType !== ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION) {
-            $this->logger->info(__METHOD__ . "|10|");
-            $this->checkoutHelper->saveBuckarooTransaction($request, $context);
+            $this->logger->info(__METHOD__ . '|10|');
+            $this->checkoutHelper->saveBuckarooTransaction($request, $context, $brqOrderId, $orderTransactionId);
+        }
+
+        if ($this->isKlarnaReservationCancelPush($pushData, $paymentMethod, $order, $context)) {
+            return $this->handleKlarnaReservationCancelPush($status, $orderTransactionId, $context);
         }
 
         $totalPrice = $order->getPrice()->getTotalPrice();
 
-        //Check if the push is a refund request or cancel authorize
+        // Check if the push is a refund request or cancel authorize
         if ($brqAmountCredit > 0) {
-            $this->logger->info(__METHOD__ . "|15|", [$brqAmountCredit]);
+            $this->logger->info(__METHOD__ . '|15|', [$brqAmountCredit]);
             if (
-                $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS &&
-                $brqTransactionType === ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_CANCEL
+                $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+                && $brqTransactionType === ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_CANCEL
             ) {
-                $this->logger->info(__METHOD__ . "|20|");
+                $this->logger->info(__METHOD__ . '|20|');
+
                 return $this->response('buckaroo.messages.paymentCancelled');
             }
 
-            $alreadyRefunded = 0.0;
-            if ($orderTransaction = $this->transactionService->getOrderTransactionById(
-                $context,
-                $orderTransactionId
-            )) {
-                $this->logger->info(__METHOD__ . "|21|");
-                $customFields = $orderTransaction->getCustomFields() ?? [];
-                if (!empty($customFields['alreadyRefunded']) && is_numeric($customFields['alreadyRefunded'])) {
-                    $this->logger->info(__METHOD__ . "|22|");
-                    $alreadyRefunded = (float) $customFields['alreadyRefunded'];
-                }
-            }
+            $this->logger->info(__METHOD__ . '|23|', [$brqAmountCredit, $totalPrice]);
 
-            $this->logger->info(
-                __METHOD__ . "|23|",
-                [
-                    $brqAmountCredit,
-                    $alreadyRefunded,
-                    $brqAmountCredit + $alreadyRefunded,
-                    $totalPrice
-                ]
-            );
-
-            $status = $this->checkoutHelper->areEqualAmounts($brqAmountCredit + $alreadyRefunded, $totalPrice)
-                ? 'refunded'
-                : 'partial_refunded';
-
-            $this->logger->info(__METHOD__ . "|25|", [$status]);
-            $this->transactionService->saveTransactionData(
+            $status = $this->refundPushService->registerRefund(
                 $orderTransactionId,
-                $context,
-                [$status => 1, 'alreadyRefunded' => $brqAmountCredit + $alreadyRefunded]
+                $brqAmountCredit,
+                $totalPrice,
+                $context
             );
 
-            $this->stateTransitionService
-                ->transitionPaymentState(
-                    $status,
-                    $orderTransactionId,
-                    $context
-                );
+            $this->logger->info(__METHOD__ . '|25|', [$status]);
 
             return $this->response('buckaroo.messages.refundSuccessful');
         }
 
-        //skip any giftcard pushes
+        // skip any giftcard pushes
         if ($request->request->has('brq_relatedtransaction_partialpayment')) {
             return $this->response('buckaroo.messages.skippedPush');
         }
 
         if ($status === ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
-            $this->logger->info(__METHOD__ . "|30|");
+            $this->logger->info(__METHOD__ . '|30|');
             try {
+                $orderReopened = false;
                 if ($this->stateTransitionService->isOrderState($order, ['cancel'])) {
-                    $this->logger->info(__METHOD__ . "|35|");
+                    $this->logger->info(__METHOD__ . '|35|');
                     $this->stateTransitionService->changeOrderStatus($order, $context, 'reopen');
+                    $orderReopened = true;
                 }
 
                 if ($this->stateTransitionService->isTransitionPaymentState(
@@ -489,7 +506,8 @@ class PushController extends StorefrontController
                     $orderTransactionId,
                     $context
                 )) {
-                    $this->logger->info(__METHOD__ . "|40|");
+                    $this->logger->info(__METHOD__ . '|40|');
+
                     return $this->response('buckaroo.messages.paymentUpdatedEarlier');
                 }
 
@@ -497,22 +515,21 @@ class PushController extends StorefrontController
 
                 if ($lastTransactionId) {
                     $this->transactionService->updateTransactionCustomFields($lastTransactionId, [
-                        'originalTransactionKey'    => $originalTransactionKey
+                        'originalTransactionKey' => $originalTransactionKey,
                     ], $context);
                 }
-                
 
                 $customFields = $this->transactionService->getCustomFields($order, $context);
                 $paymentSuccesStatus = $this->getPaymentSuccessStatus($salesChannelId);
                 $alreadyPaid = round($brqAmount + ($customFields['alreadyPaid'] ?? 0), 2);
-                $paymentState        = ($alreadyPaid >= round($totalPrice, 2)) ? $paymentSuccesStatus : "pay_partially";
-                $data                = [];
+                $paymentState = ($alreadyPaid >= round($totalPrice, 2)) ? $paymentSuccesStatus : 'pay_partially';
+                $data = [];
                 if ($paymentMethod && in_array(strtolower($paymentMethod), ['klarnakp', 'klarna'])) {
-                    $this->logger->info(__METHOD__ . "|42|");
+                    $this->logger->info(__METHOD__ . '|42|');
                     $paymentState = 'authorize';
                     if (strtolower($paymentMethod) === 'klarnakp') {
                         $data['reservationNumber'] = $request->request->get('brq_SERVICE_klarnakp_ReservationNumber');
-                        $originalTransactionKey    = $request->request->get('brq_SERVICE_klarnakp_AutoPayTransactionKey');
+                        $originalTransactionKey = $request->request->get('brq_SERVICE_klarnakp_AutoPayTransactionKey');
                     } else {
                         // brq_SERVICE_klarna_DataRequestKey is the Klarna-specific DataRequestKey
                         // from the Reserve push Services parameters, used for all follow-up actions.
@@ -544,12 +561,21 @@ class PushController extends StorefrontController
                 // reservation and Buckaroo answers 491.
                 if (KlarnaKpCaptureDetector::isEngineCapture($request)) {
                     $this->logger->info(
-                        __METHOD__ . "|44|Klarna KP reservation already captured by the payment engine"
+                        __METHOD__ . '|44|Klarna KP reservation already captured by the payment engine'
                     );
                     $data['captured'] = 1;
                 }
 
-                $this->logger->info(__METHOD__ . "|45|", [$paymentState, $brqAmount, $totalPrice]);
+                if (
+                    $paymentState !== 'authorize'
+                    && $this->isCaptureOfAuthorization($brqTransactionType, $orderTransactionId, $context)
+                ) {
+                    $this->logger->info(__METHOD__ . '|44.1|Authorized payment captured');
+                    $data['captured'] = 1;
+                    $data[CaptureService::CAPTURE_INITIATED] = 0;
+                }
+
+                $this->logger->info(__METHOD__ . '|45|', [$paymentState, $brqAmount, $totalPrice]);
 
                 $this->setPaymentState(
                     $paymentState,
@@ -561,7 +587,7 @@ class PushController extends StorefrontController
                 $paymentMethodCode = $paymentMethod ? $paymentMethod : $request->request->get('brq_transaction_method');
                 $data = array_merge($data, [
                     'originalTransactionKey' => $originalTransactionKey,
-                    'brqPaymentMethod'       => $paymentMethodCode,
+                    'brqPaymentMethod' => $paymentMethodCode,
                     'alreadyPaid' => $alreadyPaid,
                 ]);
 
@@ -584,12 +610,13 @@ class PushController extends StorefrontController
                     $order,
                     $context,
                     $salesChannelId,
-                    $paymentState === $paymentSuccesStatus
+                    $paymentState === $paymentSuccesStatus,
+                    $orderReopened
                 );
 
-                $this->logger->info(__METHOD__ . "|50.1|");
+                $this->logger->info(__METHOD__ . '|50.1|');
                 if (!$this->invoiceService->isInvoiced($brqOrderId, $context)) {
-                    $this->logger->info(__METHOD__ . "|50.2|");
+                    $this->logger->info(__METHOD__ . '|50.2|');
                     if (round($brqAmount, 2) === round($totalPrice, 2)) {
                         $this->invoiceService->generateInvoice(
                             $order,
@@ -599,14 +626,15 @@ class PushController extends StorefrontController
                     }
                 }
             } catch (\Throwable $exception) {
-                $this->logger->info(__METHOD__ . "|55|");
+                $this->logger->info(__METHOD__ . '|55|');
                 throw PaymentException::asyncProcessInterrupted(
                     $orderTransactionId,
                     $exception->getMessage(),
                     $exception
                 );
             }
-            $this->logger->info(__METHOD__ . "|60|");
+            $this->logger->info(__METHOD__ . '|60|');
+
             return $this->response('buckaroo.messages.paymentUpdated');
         }
 
@@ -618,7 +646,7 @@ class PushController extends StorefrontController
                 ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_MERCHANT,
                 ResponseStatus::BUCKAROO_STATUSCODE_FAILED,
                 ResponseStatus::BUCKAROO_STATUSCODE_REJECTED,
-                ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_USER
+                ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_USER,
             ]
         )) {
             if (
@@ -626,22 +654,24 @@ class PushController extends StorefrontController
                     self::SETTLED_PAYMENT_STATES,
                     $orderTransactionId,
                     $context
-                ) ||
-                $this->stateTransitionService->isOrderPaid($order)
+                )
+                || $this->stateTransitionService->isOrderPaid($order)
             ) {
                 $this->logger->info(
                     __METHOD__ . '|Failure push ignored because the transaction is already settled'
                 );
+
                 return $this->response('buckaroo.messages.skippedPush');
             }
             if ($this->stateTransitionService->canTransitionStatus('fail', $orderTransactionId, $context)) {
-                $this->setPaymentState("fail", $orderTransactionId, $salesChannelContext, $request);
+                $this->setPaymentState('fail', $orderTransactionId, $salesChannelContext, $request);
             } elseif ($this->stateTransitionService->canTransitionStatus('cancelled', $orderTransactionId, $context)) {
-                $this->setPaymentState("cancelled", $orderTransactionId, $salesChannelContext, $request);
+                $this->setPaymentState('cancelled', $orderTransactionId, $salesChannelContext, $request);
             } else {
                 $this->logger->warning(__METHOD__ . '|Illegal transition prevented for failure push', [
-                    'orderTransactionId' => $orderTransactionId
+                    'orderTransactionId' => $orderTransactionId,
                 ]);
+
                 return $this->response('buckaroo.messages.skippedPush');
             }
 
@@ -659,15 +689,93 @@ class PushController extends StorefrontController
                     self::SETTLED_PAYMENT_STATES,
                     $orderTransactionId,
                     $context
-                ) ||
-                $this->stateTransitionService->isOrderPaid($order)
+                )
+                || $this->stateTransitionService->isOrderPaid($order)
             ) {
                 $this->logger->info(__METHOD__ . '|Push ignored because order is already paid');
+
                 return $this->response('buckaroo.messages.skippedPush');
             }
         }
 
         return $this->response('buckaroo.messages.paymentError', false);
+    }
+
+    /**
+     * Klarna (MoR) confirms a released reservation (CancelReservation) with a push of its own.
+     * That push is not a payment: it must not reopen the order the merchant cancelled, and it
+     * must not be read as the confirmation of a capture.
+     *
+     * The push is recognised by its action code, or by the reservation already being released
+     * by OrderStateChangeEvent: after that no Klarna MoR push can be a payment for the order.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isKlarnaReservationCancelPush(
+        array $pushData,
+        string $paymentMethod,
+        OrderEntity $order,
+        Context $context
+    ): bool {
+        if (strtolower($paymentMethod) !== 'klarna') {
+            return false;
+        }
+
+        if (strcasecmp($this->getPushActionCode($pushData), KlarnaMorService::ACTION_CANCEL_RESERVATION) === 0) {
+            return true;
+        }
+
+        $customFields = $this->transactionService->getCustomFields($order, $context);
+
+        return ($customFields['reservationCancelled'] ?? null) === true;
+    }
+
+    private function handleKlarnaReservationCancelPush(
+        string $status,
+        string $orderTransactionId,
+        Context $context
+    ): JsonResponse {
+        if ($status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
+            $this->logger->warning(__METHOD__ . '|Klarna reservation cancellation push reported a failure', [
+                'orderTransactionId' => $orderTransactionId,
+                'statusCode' => $status,
+            ]);
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
+        $this->logger->info(__METHOD__ . '|Klarna reservation cancellation confirmed', [
+            'orderTransactionId' => $orderTransactionId,
+        ]);
+
+        $this->transactionService->saveTransactionData(
+            $orderTransactionId,
+            $context,
+            ['reservationCancelled' => true]
+        );
+
+        return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * The action of the push, e.g. Reserve, Pay or CancelReservation. Form pushes name the
+     * field brq_action or brq_actioncode, in varying case.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getPushActionCode(array $pushData): string
+    {
+        foreach ($pushData as $field => $value) {
+            if (
+                in_array(strtolower((string) $field), ['brq_action', 'brq_actioncode'], true)
+                && is_string($value)
+                && trim($value) !== ''
+            ) {
+                return trim($value);
+            }
+        }
+
+        return '';
     }
 
     private function getSuccessAuthorizeStatus(Request $request, string $salesChannelId): string
@@ -681,11 +789,12 @@ class PushController extends StorefrontController
             $captureOnShipment = $this->checkoutHelper->getSettingsValue('afterpayCaptureonshippent', $salesChannelId);
             if ($captureOnShipment) {
                 $status = $this->checkoutHelper->getSettingsValue('afterpayPaymentstatus', $salesChannelId);
-                return $status !== null && is_scalar($status) ? (string)$status : "authorize";
+
+                return $status !== null && is_scalar($status) ? (string) $status : 'authorize';
             }
         }
 
-        return "authorize";
+        return 'authorize';
     }
 
     private function setStatusAuthorized(
@@ -717,14 +826,14 @@ class PushController extends StorefrontController
                 ResponseStatus::BUCKAROO_STATUSCODE_VALIDATION_FAILURE,
                 ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_MERCHANT,
                 ResponseStatus::BUCKAROO_STATUSCODE_FAILED,
-                ResponseStatus::BUCKAROO_STATUSCODE_REJECTED
+                ResponseStatus::BUCKAROO_STATUSCODE_REJECTED,
             ]
         )) {
             // Only set fail if transition is available; otherwise keep null and let caller decide
             if ($this->stateTransitionService->canTransitionStatus('fail', $orderTransactionId, $salesChannelContext->getContext())) {
-                $orderStatus = "fail";
+                $orderStatus = 'fail';
             } elseif ($this->stateTransitionService->canTransitionStatus('cancelled', $orderTransactionId, $salesChannelContext->getContext())) {
-                $orderStatus = "cancelled";
+                $orderStatus = 'cancelled';
             } else {
                 $orderStatus = null;
             }
@@ -755,15 +864,39 @@ class PushController extends StorefrontController
         );
     }
 
+    /**
+     * A successful push that settles an authorized payment is its capture, whether the
+     * capture was sent from the shop or made in Buckaroo Plaza. A capture made in Plaza
+     * never passes through CaptureService, so this is the only place it is recorded;
+     * without it capture on shipment sends a second capture, which Buckaroo rejects.
+     * The authorization push itself is not a capture.
+     */
+    private function isCaptureOfAuthorization(
+        string $transactionType,
+        string $orderTransactionId,
+        Context $context
+    ): bool {
+        if (in_array($transactionType, self::AUTHORIZE_REQUESTS, true)) {
+            return false;
+        }
+
+        return $this->stateTransitionService->isTransitionPaymentState(
+            ['authorize'],
+            $orderTransactionId,
+            $context
+        );
+    }
+
     private function getPaymentSuccessStatus(string $salesChannelId): string
     {
         $status = $this->checkoutHelper->getSettingsValue('paymentSuccesStatus', $salesChannelId);
         if ($status !== null && is_string($status)) {
             return $status;
         }
-        return "completed";
+
+        return 'completed';
     }
-    
+
     /**
      * "Cancel order when payment fails". Also accepts the former select value "enabled".
      */
@@ -779,15 +912,19 @@ class PushController extends StorefrontController
      * Shopware only allows In progress from Open and Done from In progress, so an open order is
      * moved through In progress, and an order that is already further along is left alone.
      * An order that is only authorized or partially paid goes no further than In progress.
+     * A cancelled order this push reopened is Open, although the loaded $order still says cancelled.
      */
     private function applyOrderStatusAfterPayment(
         OrderEntity $order,
         Context $context,
         string $salesChannelId,
-        bool $isFullyPaid
+        bool $isFullyPaid,
+        bool $orderReopened = false
     ): void {
         $orderStatus = $this->checkoutHelper->getSettingsValue('orderStatus', $salesChannelId);
-        $currentState = $order->getStateMachineState()?->getTechnicalName();
+        $currentState = $orderReopened
+            ? OrderStates::STATE_OPEN
+            : $order->getStateMachineState()?->getTechnicalName();
 
         if ($orderStatus === 'complete' && !$isFullyPaid) {
             $orderStatus = 'process';
@@ -795,9 +932,9 @@ class PushController extends StorefrontController
 
         // Transitions per current order state that lead to the selected status
         $transitions = [
-            'process'  => [OrderStates::STATE_OPEN => ['process']],
+            'process' => [OrderStates::STATE_OPEN => ['process']],
             'complete' => [
-                OrderStates::STATE_OPEN        => ['process', 'complete'],
+                OrderStates::STATE_OPEN => ['process', 'complete'],
                 OrderStates::STATE_IN_PROGRESS => ['complete'],
             ],
         ];
@@ -831,14 +968,16 @@ class PushController extends StorefrontController
     ): ?OrderTransactionEntity {
         $order = $this->checkoutHelper->getOrderById($orderId, $context);
         if ($order === null) {
-            $this->logger->warning(__METHOD__ . "|Push rejected: order not found|orderId:" . $orderId);
+            $this->logger->warning(__METHOD__ . '|Push rejected: order not found|orderId:' . $orderId);
+
             return null;
         }
 
         if ($order->getSalesChannelId() !== $salesChannelId) {
             $this->logger->warning(
-                __METHOD__ . "|Push rejected: order belongs to another sales channel|orderId:" . $orderId
+                __METHOD__ . '|Push rejected: order belongs to another sales channel|orderId:' . $orderId
             );
+
             return null;
         }
 
@@ -846,34 +985,38 @@ class PushController extends StorefrontController
         $orderTransaction = $transactions?->get($orderTransactionId);
         if ($orderTransaction === null) {
             $this->logger->warning(
-                __METHOD__ . "|Push rejected: transaction is not on the order|orderId:" . $orderId .
-                "|transactionId:" . $orderTransactionId
+                __METHOD__ . '|Push rejected: transaction is not on the order|orderId:' . $orderId .
+                '|transactionId:' . $orderTransactionId
             );
+
             return null;
         }
 
         if (!$this->isPushForWebsite($request, $salesChannelId)) {
             $this->logger->warning(
-                __METHOD__ . "|Push rejected: website key does not match the sales channel|orderId:" . $orderId
+                __METHOD__ . '|Push rejected: website key does not match the sales channel|orderId:' . $orderId
             );
+
             return null;
         }
 
         if (!$this->isPushForEnvironment($request, $orderTransaction, $salesChannelId)) {
             $this->logger->warning(
-                __METHOD__ . "|Push rejected: test push for a payment method configured live|orderId:" . $orderId .
-                "|transactionId:" . $orderTransactionId
+                __METHOD__ . '|Push rejected: test push for a payment method configured live|orderId:' . $orderId .
+                '|transactionId:' . $orderTransactionId
             );
+
             return null;
         }
 
-        $currency = trim((string)$request->request->get('brq_currency'));
+        $currency = $this->getPushField($request, 'brq_currency', 'brq_Currency');
         $orderCurrency = $order->getCurrency()?->getIsoCode();
-        if ($currency !== '' && strcasecmp($currency, (string)$orderCurrency) !== 0) {
+        if ($currency !== '' && strcasecmp($currency, (string) $orderCurrency) !== 0) {
             $this->logger->warning(
-                __METHOD__ . "|Push rejected: currency does not match the order|orderId:" . $orderId .
-                "|currency:" . $currency . "|orderCurrency:" . $orderCurrency
+                __METHOD__ . '|Push rejected: currency does not match the order|orderId:' . $orderId .
+                '|currency:' . $currency . '|orderCurrency:' . $orderCurrency
             );
+
             return null;
         }
 
@@ -885,15 +1028,15 @@ class PushController extends StorefrontController
      */
     private function isPushForWebsite(Request $request, string $salesChannelId): bool
     {
-        $websiteKey = trim((string)$request->request->get('brq_websitekey'));
+        $websiteKey = $this->getPushField($request, 'brq_websitekey', 'brq_WebsiteKey');
         if ($websiteKey === '') {
             return true;
         }
 
         $configuredWebsiteKey = $this->checkoutHelper->getSettingsValue('websiteKey', $salesChannelId);
 
-        return is_scalar($configuredWebsiteKey) &&
-            strcasecmp($websiteKey, trim((string)$configuredWebsiteKey)) === 0;
+        return is_scalar($configuredWebsiteKey)
+            && strcasecmp($websiteKey, trim((string) $configuredWebsiteKey)) === 0;
     }
 
     /**
@@ -910,7 +1053,7 @@ class PushController extends StorefrontController
         string $salesChannelId
     ): bool {
         $isLivePush = in_array(
-            strtolower(trim((string)$request->request->get('brq_test'))),
+            strtolower($this->getPushField($request, 'brq_test', 'brq_IsTest')),
             ['', 'false', '0'],
             true
         );
@@ -921,6 +1064,23 @@ class PushController extends StorefrontController
         $buckarooKey = $this->getBuckarooKey($orderTransaction);
 
         return $buckarooKey !== null && $this->checkoutHelper->isTestEnvironment($buckarooKey, $salesChannelId);
+    }
+
+    /**
+     * Payment pushes name their metadata in lower case (brq_websitekey, brq_test, brq_currency);
+     * subscription invoice pushes use PascalCase (brq_WebsiteKey, brq_IsTest, brq_Currency).
+     * The first non-empty of the given fields is returned, trimmed.
+     */
+    private function getPushField(Request $request, string ...$fields): string
+    {
+        foreach ($fields as $field) {
+            $value = $request->request->get($field);
+            if (is_scalar($value) && trim((string) $value) !== '') {
+                return trim((string) $value);
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -964,7 +1124,8 @@ class PushController extends StorefrontController
         if (in_array($pushKey, $processedPushes, true)
             || !$this->processedPushService->claim($pushKey, $orderTransaction->getId())
         ) {
-            $this->logger->info(__METHOD__ . "|push already processed|" . $pushKey);
+            $this->logger->info(__METHOD__ . '|push already processed|' . $pushKey);
+
             return false;
         }
 
@@ -979,7 +1140,7 @@ class PushController extends StorefrontController
         $context = [];
         foreach (self::LOGGED_PUSH_FIELDS as $field) {
             if ($request->request->has($field)) {
-                $context[$field] = (string)$request->request->get($field);
+                $context[$field] = (string) $request->request->get($field);
             }
         }
 
@@ -995,6 +1156,10 @@ class PushController extends StorefrontController
      */
     private function isPushMessage(array $pushData): bool
     {
+        if ($this->isInvoicePush($pushData)) {
+            return true;
+        }
+
         $mutationType = strtolower(trim($this->getPushValue($pushData, 'brq_mutationtype')));
         if ($mutationType === '') {
             return $this->getDataRequestKey($pushData) !== '';
@@ -1018,6 +1183,10 @@ class PushController extends StorefrontController
      */
     private function getProcessedPushKey(array $pushData): ?string
     {
+        if ($this->isInvoicePush($pushData)) {
+            return $this->getInvoicePushKey($pushData);
+        }
+
         $transactionKey = trim($this->getPushValue($pushData, 'brq_transactions'));
         if ($transactionKey === '') {
             $transactionKey = $this->getDataRequestKey($pushData);
@@ -1039,6 +1208,41 @@ class PushController extends StorefrontController
     /**
      * @param array<mixed> $pushData
      */
+    /**
+     * Subscription invoice pushes (brq_Type RegularInvoice and friends) carry no mutation type,
+     * transaction type, transaction key or status code: they are identified by the invoice key.
+     * They are handled by listeners of PushProcessingEvent (the Subscriptions plugin creates the
+     * recurring order and marks it paid from them), so they must reach that event.
+     */
+    private function isInvoicePush(array $pushData): bool
+    {
+        return trim($this->getPushValue($pushData, 'brq_InvoiceKey')) !== ''
+            && trim($this->getPushValue($pushData, 'brq_Type')) !== '';
+    }
+
+    /**
+     * One invoice gets several pushes (invoice created, collection started, paid, ...), each a
+     * different event. Buckaroo's retries of one event repeat its event and event time, so those
+     * identify a single push.
+     */
+    private function getInvoicePushKey(array $pushData): ?string
+    {
+        $invoiceKey = trim($this->getPushValue($pushData, 'brq_InvoiceKey'));
+        $eventDateTime = trim($this->getPushValue($pushData, 'brq_EventDateTime'));
+
+        if ($invoiceKey === '' || $eventDateTime === '') {
+            return null;
+        }
+
+        return strtoupper(implode('|', [
+            'INVOICE',
+            $invoiceKey,
+            trim($this->getPushValue($pushData, 'brq_Event')),
+            $eventDateTime,
+            trim($this->getPushValue($pushData, 'brq_InvoiceStatusCode')),
+        ]));
+    }
+
     private function getDataRequestKey(array $pushData): string
     {
         foreach (['brq_datarequest', 'brq_DataRequest'] as $field) {
@@ -1086,40 +1290,16 @@ class PushController extends StorefrontController
             $this->processedPushService->release($pushKey);
         } catch (\Throwable $exception) {
             $this->logger->warning(
-                __METHOD__ . "|could not release processed push|" . $pushKey . "|" . $exception->getMessage()
+                __METHOD__ . '|could not release processed push|' . $pushKey . '|' . $exception->getMessage()
             );
         }
-    }
-
-    protected function isIdealQrRequest(Request $request): bool
-    {
-        $invoice = $request->request->get('brq_invoicenumber');
-        return is_string($invoice) && strpos($invoice, IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX) !== false;
-    }
-
-    protected function isIdealFastCheckout(Request $request): bool
-    {
-        $transactionFlow = $request->request->get('brq_SERVICE_ideal_TransactionFlow');
-        return $transactionFlow === 'Fast_Checkout';
-    }
-
-    protected function getIdealQrEntity(Request $request, SalesChannelContext $salesChannelContext): ?IdealQrOrderEntity
-    {
-        if (!is_scalar($request->request->get('brq_invoicenumber'))) {
-            return null;
-        }
-
-        $invoice = str_replace(IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX, "", (string)$request->request->get('brq_invoicenumber'));
-        return $this->idealQrRepository->findByInvoice((int)$invoice, $salesChannelContext);
     }
 
     /**
      * The contact and address details are read as they were signed, not url-decoded again,
      * so a + in a phone number, e-mail address or street is kept.
      *
-     * @param Request $request
      * @param array<mixed> $pushData
-     * @param SalesChannelContext $salesChannelContext
      */
     private function updateIdealFastCheckout(
         Request $request,
@@ -1127,11 +1307,12 @@ class PushController extends StorefrontController
         SalesChannelContext $salesChannelContext
     ): void {
         try {
-            $orderTransactionId = (string)($request->request->get('ADD_orderTransactionId') ??
+            $orderTransactionId = (string) ($request->request->get('ADD_orderTransactionId') ??
                 $request->request->get('brq_AdditionalParameters_orderTransactionId'));
 
             if (empty($orderTransactionId)) {
                 $this->logger->warning(__METHOD__ . '|Missing orderTransactionId for Ideal Fast Checkout');
+
                 return;
             }
 
@@ -1139,7 +1320,7 @@ class PushController extends StorefrontController
             $order = $this->orderService
                 ->setSaleChannelContext($salesChannelContext)
                 ->getOrderById(
-                    (string)($request->request->get('ADD_orderId') ??
+                    (string) ($request->request->get('ADD_orderId') ??
                         $request->request->get('brq_AdditionalParameters_orderId')),
                     ['transactions', 'orderCustomer', 'addresses', 'deliveries.shippingOrderAddress'],
                     $context
@@ -1147,6 +1328,7 @@ class PushController extends StorefrontController
 
             if (!$order || !$order->getOrderCustomer()) {
                 $this->logger->warning(__METHOD__ . '|No customer found for Ideal Fast Checkout order');
+
                 return;
             }
 
@@ -1162,30 +1344,30 @@ class PushController extends StorefrontController
             $countryId = $salesChannelContext->getSalesChannel()->getCountryId();
 
             $customerData = [
-                'first_name'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsFirstName'),
-                'last_name'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsLastName'),
-                'email'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsEmail'),
-                'country_code' => $countryId
+                'first_name' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsFirstName'),
+                'last_name' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsLastName'),
+                'email' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ContactDetailsEmail'),
+                'country_code' => $countryId,
             ];
 
             $billingData = [
-                'firstName'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressFirstName'),
-                'lastName'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressLastName'),
-                'street'      => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressStreet'),
-                'zipcode'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressPostalCode'),
-                'city'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCity'),
-                'company'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCompanyName'),
-                'country_code'=> $countryId
+                'firstName' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressFirstName'),
+                'lastName' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressLastName'),
+                'street' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressStreet'),
+                'zipcode' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressPostalCode'),
+                'city' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCity'),
+                'company' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_InvoiceAddressCompanyName'),
+                'country_code' => $countryId,
             ];
 
             $shippingData = [
-                'firstName'   => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressFirstName'),
-                'lastName'    => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressLastName'),
-                'street'      => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressStreet'),
-                'zipcode'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressPostalCode'),
-                'city'        => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCity'),
-                'company'     => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCompanyName'),
-                'country_code'=> $countryId
+                'firstName' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressFirstName'),
+                'lastName' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressLastName'),
+                'street' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressStreet'),
+                'zipcode' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressPostalCode'),
+                'city' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCity'),
+                'company' => $this->getPushValue($pushData, 'brq_SERVICE_ideal_ShippingAddressCompanyName'),
+                'country_code' => $countryId,
             ];
 
             if ($customer != null) {
@@ -1196,7 +1378,7 @@ class PushController extends StorefrontController
                 $this->orderService->updateOrderAddresses($order, $billingData, $shippingData, $countryId, $context);
 
                 $this->logger->info(__METHOD__ . '|Customer and order addresses updated for Ideal Fast Checkout', [
-                    'customerId' => $customer->getId()
+                    'customerId' => $customer->getId(),
                 ]);
             }
         } catch (\Exception $e) {

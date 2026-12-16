@@ -999,6 +999,7 @@ class CaptureServiceTest extends TestCase
      *
      * @param array<string, mixed> $customFields
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('missingOriginalTransactionKeyProvider')]
     public function testCaptureWithoutOriginalTransactionKeyReturnsValidationError(array $customFields): void
     {
         $order = $this->createOrder(100.00);

@@ -10,6 +10,7 @@ use Buckaroo\Shopware6\Service\CustomerService;
 use Buckaroo\Shopware6\Service\InvoiceService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\TransactionService;
@@ -72,10 +73,26 @@ class PushControllerOrderStatusTest extends TestCase
     }
 
     /**
+     * A success push reopens a cancelled order first; the loaded order still says cancelled,
+     * but the order is Open by then and must move on to the selected status
+     */
+    public function testReopenedCancelledOrderMovesToTheSelectedStatus(): void
+    {
+        $this->assertSame(['process'], $this->transitionsFor('process', 'cancelled', true, true));
+        $this->assertSame(['process', 'complete'], $this->transitionsFor('complete', 'cancelled', true, true));
+        $this->assertSame(['process'], $this->transitionsFor('complete', 'cancelled', false, true));
+        $this->assertSame([], $this->transitionsFor('open', 'cancelled', true, true));
+    }
+
+    /**
      * @return array<int, string> transitions applied to the order, in order
      */
-    private function transitionsFor(?string $setting, string $currentState, bool $isFullyPaid = true): array
-    {
+    private function transitionsFor(
+        ?string $setting,
+        string $currentState,
+        bool $isFullyPaid = true,
+        bool $orderReopened = false
+    ): array {
         $checkoutHelper = $this->createMock(CheckoutHelper::class);
         $checkoutHelper->method('getSettingsValue')->with('orderStatus', 'sales-channel-id')->willReturn($setting);
 
@@ -104,12 +121,20 @@ class PushControllerOrderStatusTest extends TestCase
             $this->createMock(OrderService::class),
             $this->createMock(CustomerService::class),
             $this->createMock(ProcessedPushService::class),
-            $this->createMock(SalesChannelContextServiceInterface::class)
+            $this->createMock(SalesChannelContextServiceInterface::class),
+            $this->createMock(RefundPushService::class)
         );
 
         $method = new \ReflectionMethod($controller, 'applyOrderStatusAfterPayment');
         $method->setAccessible(true);
-        $method->invoke($controller, $order, Context::createDefaultContext(), 'sales-channel-id', $isFullyPaid);
+        $method->invoke(
+            $controller,
+            $order,
+            Context::createDefaultContext(),
+            'sales-channel-id',
+            $isFullyPaid,
+            $orderReopened
+        );
 
         return $transitions;
     }

@@ -1,0 +1,284 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Buckaroo\Shopware6\Tests\Unit\Storefront\Controller;
+
+use Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository;
+use Buckaroo\Shopware6\Helpers\CheckoutHelper;
+use Buckaroo\Shopware6\Service\CustomerService;
+use Buckaroo\Shopware6\Service\InvoiceService;
+use Buckaroo\Shopware6\Service\OrderService;
+use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\RefundPushService;
+use Buckaroo\Shopware6\Service\SignatureValidationService;
+use Buckaroo\Shopware6\Service\StateTransitionService;
+use Buckaroo\Shopware6\Service\TransactionService;
+use Buckaroo\Shopware6\Storefront\Controller\PushController;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+/**
+ * Cancelling an uncaptured Klarna (MoR) order releases the reservation, and Buckaroo confirms
+ * that with a push. The push leaves the cancelled order and the payment as they are.
+ */
+class PushControllerKlarnaCancelReservationTest extends TestCase
+{
+    private const TRANSACTION_ID = 'order-transaction-id';
+
+    private const SALES_CHANNEL_ID = 'sales-channel-id';
+
+    /**
+     * @dataProvider actionFields
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('actionFields')]
+    public function testCancelReservationPushKeepsTheOrderCancelled(string $field, string $action): void
+    {
+        $transactionService = $this->transactionService([]);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['reservationCancelled' => true]);
+
+        $response = $this->handlePush(
+            $this->pushData([$field => $action]),
+            $transactionService,
+            $this->untouchedStates()
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function actionFields(): array
+    {
+        return [
+            'brq_action' => ['brq_action', 'CancelReservation'],
+            'brq_actioncode' => ['brq_actioncode', 'CancelReservation'],
+            'other case' => ['BRQ_ACTION', 'cancelreservation'],
+        ];
+    }
+
+    /**
+     * Without an action code the push is still recognised once the plugin released the reservation.
+     */
+    public function testPushAfterTheReservationWasReleasedKeepsTheOrderCancelled(): void
+    {
+        $transactionService = $this->transactionService(
+            ['reservationCancelled' => true, 'dataRequestKey' => 'DR-1']
+        );
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['reservationCancelled' => true]);
+
+        $response = $this->handlePush($this->pushData(), $transactionService, $this->untouchedStates());
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    public function testFailedCancelReservationPushChangesNothing(): void
+    {
+        $transactionService = $this->transactionService([]);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        $response = $this->handlePush(
+            $this->pushData(['brq_action' => 'CancelReservation', 'brq_statuscode' => '490']),
+            $transactionService,
+            $this->untouchedStates()
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * The capture (Pay) push of an authorized reservation is still recorded as a capture.
+     */
+    public function testPayPushStillRecordsTheCapture(): void
+    {
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(
+                self::TRANSACTION_ID,
+                $this->isInstanceOf(Context::class),
+                $this->callback(static fn (array $data): bool => ($data['captured'] ?? null) === 1)
+            );
+
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('canTransitionStatus')->willReturnCallback(
+            static fn (string $transition): bool => $transition !== 'authorize'
+        );
+
+        $response = $this->handlePush(
+            $this->pushData(['brq_action' => 'Pay']),
+            $transactionService,
+            $stateTransitionService
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.paymentUpdated'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * @param array<mixed> $customFields
+     *
+     * @return TransactionService&MockObject
+     */
+    private function transactionService(array $customFields)
+    {
+        $transactionService = $this->createMock(TransactionService::class);
+        $transactionService->method('getLastTransactionId')->willReturn(self::TRANSACTION_ID);
+        $transactionService->method('getCustomFields')->willReturn($customFields);
+
+        return $transactionService;
+    }
+
+    /**
+     * Neither the order nor the payment may change state.
+     *
+     * @return StateTransitionService&MockObject
+     */
+    private function untouchedStates()
+    {
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(true);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('canTransitionStatus')->willReturn(false);
+        $stateTransitionService->expects($this->never())->method('changeOrderStatus');
+        $stateTransitionService->expects($this->never())->method('changeDeliveryStatus');
+        $stateTransitionService->expects($this->never())->method('transitionPaymentState');
+
+        return $stateTransitionService;
+    }
+
+    private function order(): OrderEntity
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(self::TRANSACTION_ID);
+
+        $order = new OrderEntity();
+        $order->setId('order-id');
+        $order->setSalesChannelId(self::SALES_CHANNEL_ID);
+        $order->setTransactions(new OrderTransactionCollection([$orderTransaction]));
+        $order->setPrice(new CartPrice(
+            10.0,
+            10.0,
+            10.0,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS
+        ));
+
+        return $order;
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     *
+     * @return array<string, string>
+     */
+    private function pushData(array $overrides = []): array
+    {
+        return $overrides + [
+            'brq_statuscode' => '190',
+            'brq_amount' => '10.00',
+            'brq_invoicenumber' => 'INV-001',
+            'brq_primary_service' => 'klarna',
+            'brq_transaction_method' => 'klarna',
+            'brq_mutationtype' => 'Processing',
+            'brq_datarequest' => 'DR-2',
+            'ADD_orderId' => 'order-id',
+            'ADD_orderTransactionId' => self::TRANSACTION_ID,
+        ];
+    }
+
+    /**
+     * @param array<string, string> $postData
+     */
+    private function handlePush(
+        array $postData,
+        TransactionService $transactionService,
+        StateTransitionService $stateTransitionService
+    ): JsonResponse {
+        $signatureValidationService = $this->createMock(SignatureValidationService::class);
+        $signatureValidationService->method('validateSignature')->willReturn(true);
+        $signatureValidationService->method('getSignedPushData')->willReturn($postData);
+
+        $processedPushService = $this->createMock(ProcessedPushService::class);
+        $processedPushService->method('claim')->willReturn(true);
+
+        $order = $this->order();
+        $checkoutHelper = $this->createMock(CheckoutHelper::class);
+        $checkoutHelper->method('getOrderById')->willReturn($order);
+        $checkoutHelper->method('isTestEnvironment')->willReturn(true);
+
+        $controller = new PushController(
+            $signatureValidationService,
+            $transactionService,
+            $stateTransitionService,
+            $this->createMock(InvoiceService::class),
+            $checkoutHelper,
+            $this->createMock(LoggerInterface::class),
+            $this->createMock(EventDispatcherInterface::class),
+            $this->createMock(IdealQrOrderRepository::class),
+            $this->createMock(OrderService::class),
+            $this->createMock(CustomerService::class),
+            $processedPushService,
+            $this->createMock(SalesChannelContextServiceInterface::class),
+            $this->createMock(RefundPushService::class)
+        );
+
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+
+        $container = new Container();
+        $container->set('translator', $translator);
+        $controller->setContainer($container);
+
+        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext->method('getSalesChannelId')->willReturn(self::SALES_CHANNEL_ID);
+        $salesChannelContext->method('getContext')->willReturn(Context::createDefaultContext());
+
+        return $controller->pushBuckaroo(new Request([], $postData), $salesChannelContext);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function decode(JsonResponse $response): array
+    {
+        /** @var array<mixed> $decoded */
+        $decoded = json_decode((string) $response->getContent(), true);
+
+        return $decoded;
+    }
+}

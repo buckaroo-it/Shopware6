@@ -1,0 +1,25 @@
+{
+    "buckaroo": {
+        "capture": {
+            "invalid_amount": "Het bedrag is niet geldig.",
+            "capture_not_supported": "Vastleggen is niet mogelijk voor deze bestelling.",
+            "already_captured": "Deze bestelling is al vastgelegd.",
+            "captured_amount": "%amount% %currency% is vastgelegd.",
+            "general_capture_error": "Er is een fout opgetreden bij het vastleggen. Probeer het opnieuw.",
+            "capture_in_progress": "Er loopt al een vastlegging voor deze bestelling.",
+            "capture_pending": "Het verzoek tot vastleggen is naar Buckaroo gestuurd en wacht op bevestiging."
+        }
+    },
+    "buckaroo-payment": {
+        "general_request_error": "Er is een fout opgetreden bij het verwerken van je verzoek. Probeer het opnieuw.",
+        "missing_order_id": "Er is geen bestelling opgegeven.",
+        "missing_transaction": "De transactie van de bestelling is niet gevonden.",
+        "klarna_mor": {
+            "unknown_action": "Deze Klarna-actie wordt niet ondersteund."
+        },
+        "refund": {
+            "already_refunded": "Deze bestelling is al terugbetaald.",
+            "no_payment_transaction": "Er is geen betaling om terug te betalen voor deze bestelling."
+        }
+    }
+}
