@@ -584,10 +584,3 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 - BTI-2125 Resolved the PHPStan errors on the 3.8.x release line.
 - BTI-2186 Fixed the failing Extension Verifier check after the shopware-cli update.
-
-# 3.10.0
-
-## Changed
-
-- BTI-2262 Reviewed and improved all plugin texts in English, Dutch, German and French: the checkout, the PayPerEmail pages, the plugin settings, the Buckaroo Payment tab of orders and the payment method names and descriptions. Missing translations were added and the Dutch checkout texts now use "je" instead of "u". Texts that were only shown in English are now translated, such as the credit card and Bancontact card fields, the express checkout error messages, the shipping, payment fee and VAT lines in the refund list and the messages after a refund, capture, paylink or Klarna action. The payment fee next to a payment method in the checkout is now formatted like the shop's other prices, and the Buckaroo Payment tab of orders shows payment method names instead of Buckaroo's codes. Unused texts were removed.
-- BTI-2262 Removed the unused storefront templates `storefront/buckaroo/payment_methods.html.twig` and `storefront/page/finalize.html.twig`. Themes or plugins that extend or include them need to be updated.

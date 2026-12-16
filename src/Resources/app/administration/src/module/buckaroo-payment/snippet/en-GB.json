@@ -41,7 +41,7 @@
         "orderItems": {
             "title": "Items to refund",
             "types": {
-                "name": "Product",
+                "name": "Name",
                 "quantity": "Quantity to refund",
                 "totalAmount": "Subtotal"
             }
@@ -131,7 +131,7 @@
         },
         "paymentSettings": {
             "cardTitleFallback": "Configuration",
-            "statusLabel": "Enable {method}",
+            "statusLabel": "Status",
             "statusHelp": "Live accepts real payments. Test uses the Buckaroo test environment, so no real money is charged. Off hides this payment method at checkout.",
             "orderAmountLimitInvalid": "The minimum and maximum order amounts must be empty or positive.",
             "orderAmountLimitRange": "The minimum order amount must be lower than the maximum order amount.",

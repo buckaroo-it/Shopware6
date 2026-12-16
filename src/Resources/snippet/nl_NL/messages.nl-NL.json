@@ -69,7 +69,7 @@
                 "payButton": "Betalen"
             },
             "bancontactmrcash": {
-                "cardholder": "Naam op de kaart",
+                "cardholder": "Naam kaarthouder",
                 "cardNumber": "Kaartnummer",
                 "expiration": "Vervaldatum"
             },

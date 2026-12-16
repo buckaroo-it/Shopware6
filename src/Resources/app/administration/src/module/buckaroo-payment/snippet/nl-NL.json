@@ -41,7 +41,7 @@
         "orderItems": {
             "title": "Artikelen om terug te betalen",
             "types": {
-                "name": "Product",
+                "name": "Naam",
                 "quantity": "Aantal terug te betalen",
                 "totalAmount": "Subtotaal"
             }
@@ -131,7 +131,7 @@
         },
         "paymentSettings": {
             "cardTitleFallback": "Configuratie",
-            "statusLabel": "{method} inschakelen",
+            "statusLabel": "Status",
             "statusHelp": "Live accepteert echte betalingen. Test gebruikt de testomgeving van Buckaroo, dus er wordt geen echt geld afgeschreven. Uit verbergt deze betaalmethode bij het afrekenen.",
             "orderAmountLimitInvalid": "Het minimale en maximale bestelbedrag moeten leeg zijn of een positief bedrag.",
             "orderAmountLimitRange": "Het minimale bestelbedrag moet lager zijn dan het maximale bestelbedrag.",

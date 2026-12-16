@@ -1,5 +1,7 @@
 const BRAND_NAMES = {
     afterpay: 'Riverty',
+    afterpayacceptgiro: 'Riverty',
+    afterpaydigiaccept: 'Riverty',
     alipay: 'Alipay',
     applepay: 'Apple Pay',
     bancontactmrcash: 'Bancontact',
@@ -21,6 +23,7 @@ const BRAND_NAMES = {
     mbway: 'MB WAY',
     multibanco: 'Multibanco',
     paybybank: 'PayByBank',
+    payconiq: 'Payconiq',
     paypal: 'PayPal',
     payperemail: 'PayPerEmail',
     przelewy24: 'Przelewy24',

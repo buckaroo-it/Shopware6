@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Guards the PayPal Express button style settings and their preview.
  *
- * The settings follow "Display PayPal Express button", only show while "Enable PayPal
+ * The settings follow "Express button location", only show while "Enable PayPal
  * Express" is on, default to PayPal's own look (so an update changes nothing) and reach
  * the storefront button on the product, cart and checkout page. The admin preview keeps
  * its own copy of the setting names and defaults, which must match config.xml.
@@ -53,7 +53,7 @@ class PaypalExpressButtonStyleConfigTest extends TestCase
         $this->assertSame(
             [...self::STYLE_FIELDS, self::PREVIEW],
             array_slice($names, $pagesIndex + 1),
-            'Button style, shape, type and preview follow "Display PayPal Express button" and close the card'
+            'Button style, shape, type and preview follow "Express button location" and close the card'
         );
     }
 

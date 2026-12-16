@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Guards the Apple Pay express button style settings and their preview.
  *
- * The settings follow "Display Apple Pay button" and only show while "Enable Apple Pay express
+ * The settings follow "Express button location" and only show while "Enable Apple Pay express
  * button" is on. Their defaults keep the button as it was before the settings existed
  * (Black, Plain), so an update changes nothing. The options and defaults are those of WooCommerce.
  * They reach the storefront button on the product, cart and checkout page. The admin preview draws
@@ -69,7 +69,7 @@ class ApplePayButtonStyleConfigTest extends TestCase
         $this->assertSame(
             [...self::STYLE_FIELDS, self::PREVIEW],
             array_slice($names, $pagesIndex + 1),
-            'Button style, type and preview follow "Display Apple Pay button" and close the card'
+            'Button style, type and preview follow "Express button location" and close the card'
         );
     }
 

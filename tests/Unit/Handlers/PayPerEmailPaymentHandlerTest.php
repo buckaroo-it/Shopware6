@@ -12,7 +12,7 @@ use Buckaroo\Shopware6\Service\SettingsService;
 use PHPUnit\Framework\TestCase;
 
 /**
- * An empty or 0 "Due date (in days)" made the payment link expire the same day.
+ * An empty or 0 "Payment link validity (in days)" made the payment link expire the same day.
  * Like Paylink, it must send no expiry date, so Buckaroo's default applies.
  */
 class PayPerEmailPaymentHandlerTest extends TestCase
@@ -22,7 +22,7 @@ class PayPerEmailPaymentHandlerTest extends TestCase
     public function testEmptyOrZeroDaysSendsNoExpirationDate(): void
     {
         foreach ([null, '', 0, '0', -3] as $days) {
-            $this->assertSame('', $this->expirationDate($days), 'Due date ' . var_export($days, true));
+            $this->assertSame('', $this->expirationDate($days), 'Validity ' . var_export($days, true));
         }
     }
 

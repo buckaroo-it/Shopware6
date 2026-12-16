@@ -41,7 +41,7 @@
         "orderItems": {
             "title": "Zu erstattende Artikel",
             "types": {
-                "name": "Produkt",
+                "name": "Name",
                 "quantity": "Zu erstattende Menge",
                 "totalAmount": "Zwischensumme"
             }
@@ -131,7 +131,7 @@
         },
         "paymentSettings": {
             "cardTitleFallback": "Konfiguration",
-            "statusLabel": "{method} aktivieren",
+            "statusLabel": "Status",
             "statusHelp": "Live nimmt echte Zahlungen an. Test nutzt die Buckaroo-Testumgebung, es wird kein echtes Geld abgebucht. Aus blendet diese Zahlungsart im Checkout aus.",
             "orderAmountLimitInvalid": "Der Mindest- und der Höchstbestellwert müssen leer oder ein positiver Betrag sein.",
             "orderAmountLimitRange": "Der Mindestbestellwert muss niedriger als der Höchstbestellwert sein.",

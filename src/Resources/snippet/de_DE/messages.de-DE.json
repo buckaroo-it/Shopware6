@@ -24,7 +24,7 @@
             "skipInformational": "Informativer Push übersprungen"
         },
         "checkout": {
-            "idealFastCheckoutButtonLabel": "iDEAL Fast Checkout",
+            "idealFastCheckoutButtonLabel": "iDEAL Snel bestellen",
             "CustomerEmail": "E-Mail-Adresse",
             "CustomerFirstName": "Vorname",
             "CustomerLastName": "Nachname",
@@ -48,8 +48,8 @@
             "buckarooKlarnakpPhone": "Telefonnummer",
             "buckarooKlarnakpPhonePlaceholder": "Telefonnummer eingeben",
             "gender": "Geschlecht",
-            "male": "Er/ihm",
-            "female": "Sie/ihr",
+            "male": "Männlich",
+            "female": "Weiblich",
             "they": "Divers",
             "unknown": "Möchte ich nicht angeben",
             "buckarooAfterpayDoBTitle": "Geburtsdatum",
@@ -69,7 +69,7 @@
                 "payButton": "Bezahlen"
             },
             "bancontactmrcash": {
-                "cardholder": "Name auf der Karte",
+                "cardholder": "Name des Karteninhabers",
                 "cardNumber": "Kartennummer",
                 "expiration": "Ablaufdatum"
             },

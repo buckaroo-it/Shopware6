@@ -392,10 +392,6 @@
             <label lang="nl-NL">Ingeschakeld</label>
             <label lang="de-DE">Aktiviert</label>
 			<label lang="fr-FR">Activé</label>
-            <helpText lang="en-GB">Check with Buckaroo whether Client Side Encryption is enabled; otherwise, transactions will fail. If in doubt, please contact us.</helpText>
-            <helpText lang="nl-NL">Controleer bij Buckaroo of Client Side Encryption is ingeschakeld, anders mislukken transacties. Neem bij twijfel contact met ons op.</helpText>
-			<helpText lang="de-DE">Erkundigen Sie sich bei Buckaroo, ob Client Side Encryption aktiviert ist, andernfalls schlagen Transaktionen fehl. Im Zweifelsfall kontaktieren Sie uns bitte.</helpText>
-			<helpText lang="fr-FR">Vérifiez auprès de Buckaroo si le chiffrement côté client est activé, sinon les transactions échoueront. En cas de doute, veuillez nous contacter.</helpText>
         </input-field>
 
         <input-field type="single-select">
@@ -1411,10 +1407,10 @@
 
         <input-field type="multi-select">
             <name>paypalExpresslocation</name>
-            <label lang="en-GB">Display PayPal Express button</label>
-            <label lang="nl-NL">PayPal Express-knop weergeven</label>
-            <label lang="de-DE">PayPal-Express-Schaltfläche anzeigen</label>
-            <label lang="fr-FR">Afficher le bouton PayPal Express</label>
+            <label lang="en-GB">Express button location</label>
+            <label lang="nl-NL">Locatie expressknop</label>
+            <label lang="de-DE">Position der Express-Schaltfläche</label>
+            <label lang="fr-FR">Emplacement du bouton express</label>
             <helpText lang="en-GB">Pages where the PayPal Express button is shown. Requires a PayPal Express merchant ID.</helpText>
             <helpText lang="nl-NL">Pagina's waarop de PayPal Express-knop wordt getoond. Vereist een PayPal Express merchant ID.</helpText>
             <helpText lang="de-DE">Seiten, auf denen die PayPal-Express-Schaltfläche angezeigt wird. Erfordert eine PayPal-Express-Merchant-ID.</helpText>
@@ -1634,10 +1630,10 @@
             <label lang="de-DE">Zahlungsanweisungen per E-Mail senden</label>
 			<label lang="fr-FR">Envoyer un e-mail d'instructions de paiement</label>
             <defaultValue>false</defaultValue>
-            <helpText lang="en-GB">Buckaroo sends the customer an email with the payment instructions.</helpText>
-            <helpText lang="nl-NL">Buckaroo stuurt de klant een e-mail met de betaalinstructies.</helpText>
-            <helpText lang="de-DE">Buckaroo sendet dem Kunden eine E-Mail mit den Zahlungsanweisungen.</helpText>
-			<helpText lang="fr-FR">Buckaroo envoie au client un e-mail avec les instructions de paiement.</helpText>
+            <helpText lang="en-GB">Buckaroo emails the customer the bank details and payment reference needed for the transfer.</helpText>
+            <helpText lang="nl-NL">Buckaroo mailt de klant de rekeninggegevens en het betalingskenmerk voor de overboeking.</helpText>
+            <helpText lang="de-DE">Buckaroo sendet dem Kunden per E-Mail die Bankverbindung und den Verwendungszweck für die Überweisung.</helpText>
+			<helpText lang="fr-FR">Buckaroo envoie au client par e-mail les coordonnées bancaires et la référence de paiement pour le virement.</helpText>
         </input-field>
 
         <input-field>
@@ -1976,10 +1972,10 @@
 
         <input-field type="multi-select">
             <name>applepayExpresslocation</name>
-            <label lang="en-GB">Display Apple Pay button</label>
-            <label lang="nl-NL">Apple Pay-knop weergeven</label>
-            <label lang="de-DE">Apple-Pay-Schaltfläche anzeigen</label>
-            <label lang="fr-FR">Afficher le bouton Apple Pay</label>
+            <label lang="en-GB">Express button location</label>
+            <label lang="nl-NL">Locatie expressknop</label>
+            <label lang="de-DE">Position der Express-Schaltfläche</label>
+            <label lang="fr-FR">Emplacement du bouton express</label>
             <helpText lang="en-GB">Pages where the Apple Pay express button is shown, so customers can pay without going through checkout. Requires the GUID.</helpText>
             <helpText lang="nl-NL">Pagina's waarop de Apple Pay-expressknop wordt getoond, zodat klanten kunnen betalen zonder het afrekenproces te doorlopen. Vereist de GUID.</helpText>
             <helpText lang="de-DE">Seiten, auf denen die Apple-Pay-Express-Schaltfläche angezeigt wird, damit Kunden bezahlen können, ohne den Checkout zu durchlaufen. Erfordert die GUID.</helpText>
@@ -2245,10 +2241,10 @@
 
         <input-field type="multi-select">
             <name>googlepayExpresslocation</name>
-            <label lang="en-GB">Display Google Pay button</label>
-            <label lang="nl-NL">Google Pay-knop weergeven</label>
-            <label lang="de-DE">Google-Pay-Schaltfläche anzeigen</label>
-            <label lang="fr-FR">Afficher le bouton Google Pay</label>
+            <label lang="en-GB">Express button location</label>
+            <label lang="nl-NL">Locatie expressknop</label>
+            <label lang="de-DE">Position der Express-Schaltfläche</label>
+            <label lang="fr-FR">Emplacement du bouton express</label>
             <helpText lang="en-GB">Pages where the Google Pay express button is shown, so customers can pay without going through checkout.</helpText>
             <helpText lang="nl-NL">Pagina's waarop de Google Pay-expressknop wordt getoond, zodat klanten kunnen betalen zonder het afrekenproces te doorlopen.</helpText>
             <helpText lang="de-DE">Seiten, auf denen die Google-Pay-Express-Schaltfläche angezeigt wird, damit Kunden bezahlen können, ohne den Checkout zu durchlaufen.</helpText>
@@ -4353,15 +4349,15 @@
 
         <input-field>
             <name>payperemailExpireDays</name>
-            <label lang="en-GB">Due date (in days)</label>
-            <label lang="nl-NL">Vervaldatum (in dagen)</label>
-            <label lang="de-DE">Fälligkeitsdatum (in Tagen)</label>
-			<label lang="fr-FR">Date d'échéance (en jours)</label>
+            <label lang="en-GB">Payment link validity (in days)</label>
+            <label lang="nl-NL">Geldigheid betaallink (in dagen)</label>
+            <label lang="de-DE">Gültigkeit des Zahlungslinks (in Tagen)</label>
+			<label lang="fr-FR">Validité du lien de paiement (en jours)</label>
             <defaultValue>7</defaultValue>
-            <helpText lang="en-GB">Number of days the payment link in PayPerEmail and Paylink stays valid.</helpText>
-            <helpText lang="nl-NL">Aantal dagen dat de betaallink van PayPerEmail en Paylink geldig blijft.</helpText>
-            <helpText lang="de-DE">Anzahl der Tage, die der Zahlungslink von PayPerEmail und Paylink gültig bleibt.</helpText>
-            <helpText lang="fr-FR">Nombre de jours pendant lesquels le lien de paiement PayPerEmail et Paylink reste valable.</helpText>
+            <helpText lang="en-GB">Applies to PayPerEmail and Paylink. After this period, the link no longer works. Leave empty to use Buckaroo's default.</helpText>
+            <helpText lang="nl-NL">Geldt voor PayPerEmail en Paylink. Daarna werkt de link niet meer. Laat leeg om de standaardinstelling van Buckaroo te gebruiken.</helpText>
+            <helpText lang="de-DE">Gilt für PayPerEmail und Paylink. Danach funktioniert der Link nicht mehr. Leer lassen, um die Standardeinstellung von Buckaroo zu verwenden.</helpText>
+            <helpText lang="fr-FR">S'applique à PayPerEmail et Paylink. Passé ce délai, le lien ne fonctionne plus. Laissez vide pour utiliser la valeur par défaut de Buckaroo.</helpText>
         </input-field>
 
         <input-field type="bool">

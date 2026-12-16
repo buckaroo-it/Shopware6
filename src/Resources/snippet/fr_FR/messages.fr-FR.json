@@ -24,7 +24,7 @@
             "skipInformational": "Push informatif ignoré"
         },
         "checkout": {
-            "idealFastCheckoutButtonLabel": "iDEAL Fast Checkout",
+            "idealFastCheckoutButtonLabel": "iDEAL Snel bestellen",
             "CustomerEmail": "Adresse e-mail",
             "CustomerFirstName": "Prénom",
             "CustomerLastName": "Nom",
@@ -69,7 +69,7 @@
                 "payButton": "Payer"
             },
             "bancontactmrcash": {
-                "cardholder": "Nom sur la carte",
+                "cardholder": "Nom du titulaire de la carte",
                 "cardNumber": "Numéro de carte",
                 "expiration": "Date d'expiration"
             },

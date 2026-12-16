@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Guards the Google Pay express button style settings and their preview.
  *
- * The settings follow "Display Google Pay button" and only show while "Enable Google Pay express
+ * The settings follow "Express button location" and only show while "Enable Google Pay express
  * button" is on. Their defaults keep the button as it was before the settings existed
  * (Black, "Buy with"), so an update changes nothing.
  * They reach the storefront button on the product, cart and checkout page. The admin preview and
@@ -70,7 +70,7 @@ class GooglePayButtonStyleConfigTest extends TestCase
         $this->assertSame(
             [...self::STYLE_FIELDS, self::PREVIEW],
             array_slice($names, $pagesIndex + 1),
-            'Button style, type and preview follow "Display Google Pay button" and close the card'
+            'Button style, type and preview follow "Express button location" and close the card'
         );
     }
 
