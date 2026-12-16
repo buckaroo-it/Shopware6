@@ -21,7 +21,7 @@ class SepaDirectDebit extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Sepa Direct Debit';
+        return 'SEPA Direct Debit';
     }
 
     /**
@@ -29,7 +29,7 @@ class SepaDirectDebit extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Sepa Direct Debit';
+        return 'Pay by SEPA Direct Debit';
     }
 
     /**
@@ -57,12 +57,20 @@ class SepaDirectDebit extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name' => $this->getName(),
-                'description' => 'Bezahlen mit Bank Sepa Direct Debit',
+                'name' => 'SEPA-Lastschrift',
+                'description' => 'Bezahlen per SEPA-Lastschrift',
             ],
             'en-GB' => [
                 'name' => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name' => 'SEPA-incasso',
+                'description' => 'Betalen per SEPA-incasso',
+            ],
+            'fr-FR' => [
+                'name' => 'Prélèvement SEPA',
+                'description' => 'Payer par prélèvement SEPA',
             ],
         ];
     }

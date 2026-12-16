@@ -717,6 +717,7 @@ services:
                 '@Buckaroo\Shopware6\Service\PayPalExpressCredentialsService',
                 '@Buckaroo\Shopware6\Service\PaymentAmountLimitService',
                 '@Buckaroo\Shopware6\Service\PaymentMethodRuleService',
+                '@Shopware\Core\System\Currency\CurrencyFormatter',
             ]
     Buckaroo\Shopware6\Storefront\Controller\BuckarooTokenController:
         public: true

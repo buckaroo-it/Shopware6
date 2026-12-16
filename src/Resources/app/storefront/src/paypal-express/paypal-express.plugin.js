@@ -122,8 +122,8 @@ export default class PaypalExpressPlugin extends Plugin {
     }
 
     onErrorCallback(reason) {
-        // custom error behavior
-        this.displayErrorMessage(reason);
+        console.warn('PayPal Express error:', reason);
+        this.displayErrorMessage(this.options.i18n.cannot_create_payment);
     }
     onCancelCallback() {
         this.displayErrorMessage(this.options.i18n.cancel_error_message);

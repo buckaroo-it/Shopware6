@@ -57,11 +57,9 @@ class BuckarooTransactionService
             $vat = $vat->getTaxRate();
         }
 
-        $vat_show = null;
-        $ii = 0;
+        $vatRates = [];
         foreach ($taxRules->getElements() as $taxRate) {
-            $vat_show .= ($ii > 0 ? '/' : '') . 'plus ' . $taxRate->getTaxRate() . '% VAT';
-            ++$ii;
+            $vatRates[] = $taxRate->getTaxRate();
         }
 
         $orderItems = $this->formatRequestParamService->getOrderLinesArray($order);
@@ -138,7 +136,7 @@ class BuckarooTransactionService
                 'statuscode' => $buckarooTransactionEntity->get('statuscode'),
                 'total' => $amount,
                 'shipping_costs' => $shipping_costs,
-                'vat' => $vat_show,
+                'vat_rates' => $vatRates,
                 'total_excluding_vat' => $vat ? round($amount - (($amount / 100) * $vat), 2) : $amount,
                 'transaction_method' => $buckarooTransactionEntity->get('transactionMethod'),
                 'created_at' => $formatedCreatedAt,
@@ -179,7 +177,7 @@ class BuckarooTransactionService
                 'statuscode' => null,
                 'total' => $amount,
                 'shipping_costs' => $shipping_costs,
-                'vat' => $vat_show,
+                'vat_rates' => $vatRates,
                 'total_excluding_vat' => $vat ? round($amount - (($amount / 100) * $vat), 2) : $amount,
                 'transaction_method' => $transactionMethod,
                 'created_at' => $formattedCreatedAt,

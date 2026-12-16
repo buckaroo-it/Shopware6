@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A minimum / maximum order amount setting that cannot be saved. The error codes are
- * translated by the administration (buckaroo-payment.orderAmountLimit.*).
+ * translated by the administration (buckaroo-payment.paymentSettings.orderAmountLimit*).
  */
 class InvalidOrderAmountLimitException extends HttpException
 {

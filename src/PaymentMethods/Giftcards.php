@@ -26,7 +26,7 @@ class Giftcards extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Giftcards';
+        return 'Gift cards';
     }
 
     /**
@@ -34,7 +34,7 @@ class Giftcards extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Giftcards';
+        return 'Pay with a gift card';
     }
 
     /**
@@ -62,12 +62,20 @@ class Giftcards extends AbstractPayment
     {
         return [
             'de-DE' => [
-                'name' => $this->getName(),
-                'description' => 'Bezahlen mit Giftcards',
+                'name' => 'Geschenkkarten',
+                'description' => 'Bezahlen mit einer Geschenkkarte',
             ],
             'en-GB' => [
                 'name' => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name' => 'Cadeaukaarten',
+                'description' => 'Betalen met een cadeaukaart',
+            ],
+            'fr-FR' => [
+                'name' => 'Cartes cadeaux',
+                'description' => 'Payer avec une carte cadeau',
             ],
         ];
     }

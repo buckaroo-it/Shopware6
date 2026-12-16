@@ -2,7 +2,11 @@
     {% set buckaroo = page.extensions.buckaroo %}
     {% set expressI18n = {
         cancel_error_message: "buckaroo.checkout.cancelOrderMessage"|trans|sw_sanitize,
-        cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize
+        cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize,
+        customer_not_found: "buckaroo.checkout.customerNotFound"|trans|sw_sanitize,
+        general_error: "buckaroo.checkout.paymentProcessingError"|trans|sw_sanitize,
+        payment_failed: "buckaroo.checkout.googlePayFailed"|trans|sw_sanitize,
+        address_invalid: "buckaroo.checkout.addressInvalid"|trans|sw_sanitize
     } %}
 
     {% sw_include '@BuckarooPayments/storefront/buckaroo/express-checkout-buttons.html.twig' with {
@@ -31,7 +35,8 @@
             merchantName: buckaroo.websiteKey,
             buttonColor: buckaroo.googlepayButtonStyle,
             buttonType: buckaroo.googlepayButtonType,
-            environment: buckaroo.googlepayEnvironment
+            environment: buckaroo.googlepayEnvironment,
+            i18n: expressI18n
         } : null,
         idealOptions: buckaroo.showIdealFastCheckout ? {
             page: "product",

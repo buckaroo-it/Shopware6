@@ -52,18 +52,24 @@ class ValidationMessageTranslationTest extends TestCase
     }
 
     /**
-     * Error responses of the admin API controllers are shown as they are (or read by API clients),
-     * so every key they translate on the server must exist in the server translations.
+     * Error keys returned to the Administration are translated there, so they must not be server translations.
      *
      * @dataProvider localeProvider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('localeProvider')]
-    public function testControllerErrorKeysAreTranslatedOnTheServer(string $locale): void
+    public function testReturnedErrorKeysAreAdministrationSnippets(string $locale): void
     {
+        $snippets = $this->readJson(
+            '/src/Resources/app/administration/src/module/buckaroo-payment/snippet/' . $locale . '.json'
+        );
         $messages = $this->readJson('/src/translations/messages.' . $locale . '.json');
 
+        $files = array_merge(
+            (array) glob(self::ROOT . '/src/Storefront/Controller/*Controller.php'),
+            (array) glob(self::ROOT . '/src/Service/*.php')
+        );
         $keys = [];
-        foreach ((array) glob(self::ROOT . '/src/Storefront/Controller/*Controller.php') as $file) {
+        foreach ($files as $file) {
             preg_match_all(
                 '/->trans\(\s*[\'"](buckaroo-payment\.[\w.]+)[\'"]/',
                 (string) file_get_contents((string) $file),
@@ -74,7 +80,12 @@ class ValidationMessageTranslationTest extends TestCase
 
         $this->assertNotEmpty($keys);
         foreach (array_unique($keys) as $key) {
-            $this->assertNotEmpty($this->find($messages, $key), $key . ' missing in messages.' . $locale . '.json');
+            $this->assertNotEmpty($this->find($snippets, $key), $key . ' missing in snippet/' . $locale . '.json');
+            $this->assertSame(
+                '',
+                $this->find($messages, $key),
+                $key . ' is a server translation in messages.' . $locale . '.json'
+            );
         }
     }
 

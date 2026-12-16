@@ -6,7 +6,7 @@
             {{ $tc('buckaroo-payment.paymentDetail.paylinkDescription') }}
             
             <span v-if="paylink"> <br>
-            {{ $tc('buckaroo-payment.paymentDetail.yourLink') }}: <a :href="paylink">{{ paylink }}</a>
+            {{ $tc('buckaroo-payment.paymentDetail.yourLink') }} <a :href="paylink">{{ paylink }}</a>
             </span>
 
             <sw-container columns="1fr 440px" class="sw-order-detail__summary">
@@ -30,7 +30,7 @@
 
                     <template #column-name="{ item }">
                         <sw-product-variant-info :showTooltip="false" :variations="item.variations">
-                            {{ item.name }}
+                            {{ orderItemName(item) }}
                         </sw-product-variant-info>
                     </template>
                     <template #column-quantity="{ item }">
@@ -41,7 +41,7 @@
 
             <sw-container columns="1fr 440px" class="sw-order-detail__summary">
                 <sw-description-list grid="265px 1fr" class="sw-order-detail__summary-data">
-                        <dt>{{ $tc('buckaroo-payment.paymentDetail.amountTotalTitle') }}: </dt>
+                        <dt>{{ $tc('buckaroo-payment.paymentDetail.amountTotalTitle') }}</dt>
                         <dd>{{ buckaroo_refund_amount }}  {{ currency }}</dd>
                 </sw-description-list>
             </sw-container>
@@ -58,11 +58,8 @@
                     :showSelection="false">
 
                         <template #column-transaction_method="{ item }">
-                                <span v-if="item.transaction_method == 'KbcPaymentButton'">
-                                    Kbc
-                                </span>
-                                <span v-else>
-                                    {{ item.transaction_method }}
+                                <span>
+                                    {{ transactionMethodName(item.transaction_method) }}
                                 </span>
                         </template>
 
@@ -74,7 +71,7 @@
 
                 <sw-container v-if="!isAuthorized" columns="1fr 440px" class="sw-order-detail__summary">
                     <sw-description-list grid="265px 1fr" class="sw-order-detail__summary-data">
-                            <dt>{{ $tc('buckaroo-payment.paymentDetail.amountCustomRefundTitle') }}: </dt>
+                            <dt>{{ $tc('buckaroo-payment.paymentDetail.amountCustomRefundTitle') }}</dt>
                             <dd>
                                 <input id="buckaroo_custom_refund_enabled" type="checkbox"
                                        @click="toggleCustomRefund()">
@@ -83,7 +80,7 @@
                             </dd>
                     </sw-description-list>
                     <sw-description-list grid="265px 1fr" class="sw-order-detail__summary-data">
-                            <dt>{{ $tc('buckaroo-payment.paymentDetail.amountRefundTotalTitle') }}: </dt>
+                            <dt>{{ $tc('buckaroo-payment.paymentDetail.amountRefundTotalTitle') }}</dt>
                             <dd>{{ buckaroo_refund_total_amount }} {{ currency }}</dd>
                     </sw-description-list>
                 </sw-container>
@@ -171,11 +168,14 @@
                 :showSelection="false">
 
                     <template #column-transaction_method="{ item }">
-                            <span v-if="item.transaction_method == 'KbcPaymentButton'">
-                                Kbc
+                            <span>
+                                {{ transactionMethodName(item.transaction_method) }}
                             </span>
-                            <span v-else>
-                                {{ item.transaction_method }}
+                    </template>
+
+                    <template #column-vat="{ item }">
+                            <span>
+                                {{ formatVatRates(item.vat_rates) }}
                             </span>
                     </template>
 

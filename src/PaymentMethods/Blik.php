@@ -21,7 +21,7 @@ class Blik extends AbstractPayment
      */
     public function getName(): string
     {
-        return 'Blik';
+        return 'BLIK';
     }
 
     /**
@@ -29,7 +29,7 @@ class Blik extends AbstractPayment
      */
     public function getDescription(): string
     {
-        return 'Pay with Blik';
+        return 'Pay with BLIK';
     }
 
     /**
@@ -58,11 +58,19 @@ class Blik extends AbstractPayment
         return [
             'de-DE' => [
                 'name' => $this->getName(),
-                'description' => 'Bezahlen mit PayPerEmail',
+                'description' => 'Bezahlen mit BLIK',
             ],
             'en-GB' => [
                 'name' => $this->getName(),
                 'description' => $this->getDescription(),
+            ],
+            'nl-NL' => [
+                'name' => $this->getName(),
+                'description' => 'Betalen met BLIK',
+            ],
+            'fr-FR' => [
+                'name' => $this->getName(),
+                'description' => 'Payer avec BLIK',
             ],
         ];
     }

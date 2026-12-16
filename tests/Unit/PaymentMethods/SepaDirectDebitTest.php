@@ -35,12 +35,12 @@ class SepaDirectDebitTest extends TestCase
 
     public function testGetNameReturnsCorrectName(): void
     {
-        $this->assertSame('Sepa Direct Debit', $this->payment->getName());
+        $this->assertSame('SEPA Direct Debit', $this->payment->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void
     {
-        $this->assertSame('Pay with Sepa Direct Debit', $this->payment->getDescription());
+        $this->assertSame('Pay by SEPA Direct Debit', $this->payment->getDescription());
     }
 
     public function testGetPaymentHandlerReturnsCorrectHandler(): void

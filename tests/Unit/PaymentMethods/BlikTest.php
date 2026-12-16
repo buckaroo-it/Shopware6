@@ -35,12 +35,12 @@ class BlikTest extends TestCase
 
     public function testGetNameReturnsCorrectName(): void
     {
-        $this->assertSame('Blik', $this->payment->getName());
+        $this->assertSame('BLIK', $this->payment->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void
     {
-        $this->assertSame('Pay with Blik', $this->payment->getDescription());
+        $this->assertSame('Pay with BLIK', $this->payment->getDescription());
     }
 
     public function testGetPaymentHandlerReturnsCorrectHandler(): void

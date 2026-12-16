@@ -9,6 +9,7 @@ import {
     overridesInheritedValue,
     withConfigValues,
 } from '../../utils/payment-status';
+import { getAdminLocale } from '../../utils/admin-locale';
 
 const { Component } = Shopware;
 
@@ -76,6 +77,17 @@ Component.register('buckaroo-config-card', {
         },
     },
     computed: {
+        cardTitle() {
+            return (
+                this.getInlineSnippet(this.card?.title) ||
+                this.$t('buckaroo-payment.paymentSettings.cardTitleFallback')
+            );
+        },
+
+        adminLocale() {
+            return getAdminLocale(this.$i18n);
+        },
+
         /**
          * Payment method code when this card belongs to a payment method with an on/off setting,
          * so the Live / Test / Off control replaces its "Enabled" and "Test or Live" fields.
@@ -470,8 +482,9 @@ Component.register('buckaroo-config-card', {
                                                 'object' &&
                                             configElement.label !== null
                                         ) {
-                                            const locale =
-                                                this.$i18n?.locale || 'en-GB';
+                                            const locale = getAdminLocale(
+                                                this.$i18n
+                                            );
                                             extractedLabel =
                                                 configElement.label[locale] ||
                                                 configElement.label['en-GB'] ||
@@ -514,8 +527,9 @@ Component.register('buckaroo-config-card', {
                                                 .label === 'object' &&
                                             configElement.config.label !== null
                                         ) {
-                                            const locale =
-                                                this.$i18n?.locale || 'en-GB';
+                                            const locale = getAdminLocale(
+                                                this.$i18n
+                                            );
                                             extractedLabel =
                                                 configElement.config.label[
                                                     locale
@@ -569,7 +583,7 @@ Component.register('buckaroo-config-card', {
                                 typeof element.label === 'object' &&
                                 element.label !== null
                             ) {
-                                const locale = this.$i18n?.locale || 'en-GB';
+                                const locale = getAdminLocale(this.$i18n);
                                 extractedLabel =
                                     element.label[locale] ||
                                     element.label['en-GB'] ||
@@ -607,8 +621,7 @@ Component.register('buckaroo-config-card', {
                                     typeof rawElement.label === 'object' &&
                                     rawElement.label !== null
                                 ) {
-                                    const locale =
-                                        this.$i18n?.locale || 'en-GB';
+                                    const locale = getAdminLocale(this.$i18n);
                                     extractedLabel =
                                         rawElement.label[locale] ||
                                         rawElement.label['en-GB'] ||
@@ -736,14 +749,10 @@ Component.register('buckaroo-config-card', {
                     useEnhancedLabels &&
                     (!binding.label ||
                         (typeof binding.label === 'string' &&
-                            binding.label.trim().length === 0))
+                            binding.label.trim().length === 0)) &&
+                    binding.config?.label
                 ) {
-                    binding.label =
-                        binding.config?.label ||
-                        element.name
-                            .replace('BuckarooPayments.config.', '')
-                            .replace(/([A-Z])/g, ' $1')
-                            .trim();
+                    binding.label = binding.config.label;
                 }
             }
 
@@ -794,9 +803,13 @@ Component.register('buckaroo-config-card', {
         },
 
         getInlineSnippet(title) {
+            if (title === null || title === undefined) {
+                return '';
+            }
+
             try {
-                if (typeof title === 'object' && title !== null) {
-                    const locale = this.$i18n?.locale || 'en-GB';
+                if (typeof title === 'object') {
+                    const locale = getAdminLocale(this.$i18n);
 
                     if (title[locale]) {
                         return title[locale];

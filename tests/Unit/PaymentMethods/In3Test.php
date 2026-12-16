@@ -35,7 +35,7 @@ class In3Test extends TestCase
 
     public function testGetNameReturnsCorrectName(): void
     {
-        $this->assertSame('In3', $this->payment->getName());
+        $this->assertSame('in3', $this->payment->getName());
     }
 
     public function testGetDescriptionReturnsCorrectText(): void
@@ -66,28 +66,28 @@ class In3Test extends TestCase
     public function testGetTranslationsGermanHasCorrectText(): void
     {
         $result = $this->payment->getTranslations();
-        $this->assertSame('In3', $result['de-DE']['name']);
+        $this->assertSame('in3', $result['de-DE']['name']);
         $this->assertSame('In 3 Raten bezahlen, 0 % Zinsen', $result['de-DE']['description']);
     }
 
     public function testGetTranslationsEnglishHasCorrectText(): void
     {
         $result = $this->payment->getTranslations();
-        $this->assertSame('In3', $result['en-GB']['name']);
+        $this->assertSame('in3', $result['en-GB']['name']);
         $this->assertSame('Pay in 3 installments, 0% interest', $result['en-GB']['description']);
     }
 
     public function testGetTranslationsDutchHasCorrectText(): void
     {
         $result = $this->payment->getTranslations();
-        $this->assertSame('In3', $result['nl-NL']['name']);
+        $this->assertSame('in3', $result['nl-NL']['name']);
         $this->assertSame('In 3 delen betalen, 0% rente', $result['nl-NL']['description']);
     }
 
     public function testGetTranslationsFrenchHasCorrectText(): void
     {
         $result = $this->payment->getTranslations();
-        $this->assertSame('In3', $result['fr-FR']['name']);
+        $this->assertSame('in3', $result['fr-FR']['name']);
         $this->assertSame("Payer en 3 fois, 0 % d'intérêt", $result['fr-FR']['description']);
     }
 

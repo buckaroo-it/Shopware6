@@ -10,7 +10,7 @@ use DOMXPath;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Guards the "Display Google Pay button" setting, which includes the checkout page.
+ * Guards the Google Pay "Express button location" setting, which includes the checkout page.
  *
  * The Google Pay express button on the checkout confirm page is driven purely by
  * configuration and template wiring, so this test pins down that contract: the
@@ -97,7 +97,7 @@ class GooglePayExpressCheckoutConfigTest extends TestCase
             $this->assertNotSame('', trim($labels[$locale]));
         }
 
-        $this->assertSame('Display Google Pay button', $labels['en-GB']);
+        $this->assertSame('Express button location', $labels['en-GB']);
     }
 
     /**

@@ -67,21 +67,21 @@ class KlarnaTest extends TestCase
     {
         $result = $this->klarna->getTranslations();
         $this->assertSame('Klarna', $result['de-DE']['name']);
-        $this->assertSame('Pay with Klarna', $result['de-DE']['description']);
+        $this->assertSame('Bezahlen mit Klarna', $result['de-DE']['description']);
     }
 
     public function testGetTranslationsDutchHasCorrectText(): void
     {
         $result = $this->klarna->getTranslations();
         $this->assertSame('Klarna', $result['nl-NL']['name']);
-        $this->assertSame('Pay with Klarna', $result['nl-NL']['description']);
+        $this->assertSame('Betalen met Klarna', $result['nl-NL']['description']);
     }
 
     public function testGetTranslationsFrenchHasCorrectText(): void
     {
         $result = $this->klarna->getTranslations();
         $this->assertSame('Klarna', $result['fr-FR']['name']);
-        $this->assertSame('Pay with Klarna', $result['fr-FR']['description']);
+        $this->assertSame('Payer avec Klarna', $result['fr-FR']['description']);
     }
 
     public function testGetTypeReturnsRedirect(): void

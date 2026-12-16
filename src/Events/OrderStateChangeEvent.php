@@ -27,6 +27,14 @@ use Symfony\Component\HttpFoundation\Request;
 
 class OrderStateChangeEvent implements EventSubscriberInterface
 {
+    /**
+     * Notification texts for the Klarna MoR results that come back as an admin text key
+     */
+    private const KLARNA_MOR_NOTIFICATION_TEXTS = [
+        'buckaroo-payment.klarna_mor.reservation_cancelled' => 'The Klarna reservation of order %s has been cancelled.',
+        'buckaroo-payment.klarna_mor.missing_data_request_key' => 'No Klarna reservation was found for order %s.',
+    ];
+
     protected TransactionService $transactionService;
 
     protected InvoiceService $invoiceService;
@@ -183,6 +191,7 @@ class OrderStateChangeEvent implements EventSubscriberInterface
             $context,
             KlarnaMorService::ACTION_CANCEL_RESERVATION
         );
+        $result = $this->withKlarnaMorNotificationText($result, (string) $order->getOrderNumber());
 
         if (isset($result['status']) && $result['status'] === true) {
             $this->logger->info('Buckaroo Klarna MoR: reservation cancelled successfully', [
@@ -308,6 +317,27 @@ class OrderStateChangeEvent implements EventSubscriberInterface
         }
 
         return true;
+    }
+
+    /**
+     * Replaces an admin text key in a Klarna MoR result with its notification text
+     *
+     * @param array<mixed> $result
+     *
+     * @return array<mixed>
+     */
+    private function withKlarnaMorNotificationText(array $result, string $orderNumber): array
+    {
+        $message = $result['message'] ?? null;
+        if (!is_string($message) || !str_starts_with($message, 'buckaroo-payment.')) {
+            return $result;
+        }
+
+        $text = self::KLARNA_MOR_NOTIFICATION_TEXTS[$message]
+            ?? 'The Klarna reservation of order %s could not be cancelled.';
+        $result['message'] = sprintf($text, $orderNumber);
+
+        return $result;
     }
 
     /**
@@ -532,7 +562,7 @@ class OrderStateChangeEvent implements EventSubscriberInterface
             $status = 'success';
         }
 
-        $message = 'A error has occurred while processing the buckaroo capture';
+        $message = 'An error occurred while processing the Buckaroo capture.';
         if (isset($result['message'])) {
             $message = $result['message'];
         }
