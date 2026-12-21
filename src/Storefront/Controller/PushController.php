@@ -19,9 +19,9 @@ use Buckaroo\Shopware6\Service\InvoiceService;
 use Buckaroo\Shopware6\Service\KlarnaMorService;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\PushStatusConfirmationService;
 use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
-use Buckaroo\Shopware6\Service\PushStatusConfirmationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
@@ -1291,6 +1291,7 @@ class PushController extends StorefrontController
             || (float) $this->getPushValue($pushData, 'brq_amount_credit') > 0
             || $this->getPushValue($pushData, 'brq_mutationtype') === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
             || $this->isInvoicePush($pushData)
+            || $this->isDataRequestPush($pushData)
         ) {
             return null;
         }
@@ -1315,6 +1316,18 @@ class PushController extends StorefrontController
                 ? JsonResponse::HTTP_SERVICE_UNAVAILABLE
                 : JsonResponse::HTTP_BAD_REQUEST
         );
+    }
+
+    /**
+     * A data request push (Klarna reserve) carries a data request key instead of a transaction key,
+     * so there is no transaction to look up.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isDataRequestPush(array $pushData): bool
+    {
+        return trim($this->getPushValue($pushData, 'brq_transactions')) === ''
+            && $this->getDataRequestKey($pushData) !== '';
     }
 
     /**
