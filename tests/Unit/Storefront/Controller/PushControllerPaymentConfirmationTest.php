@@ -115,6 +115,7 @@ class PushControllerPaymentConfirmationTest extends TestCase
             'cancelled payment' => [['brq_statuscode' => '890']],
             'refund' => [['brq_amount_credit' => '10.00']],
             'informational' => [['brq_mutationtype' => 'Informational']],
+            'data request' => [['brq_transactions' => '', 'brq_datarequest' => 'DATA-REQUEST-KEY']],
         ];
     }
 
