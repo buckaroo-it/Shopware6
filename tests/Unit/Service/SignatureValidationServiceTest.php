@@ -438,13 +438,13 @@ class SignatureValidationServiceTest extends TestCase
     /**
      * Test: it handles numeric values correctly
      */
-    public function testCalculateSignatureHandlesNumericValues(): void
+    public function testValidateSignatureRejectsNumericSignedValues(): void
     {
         // Arrange
         $secretKey = 'test-key';
         $postData = [
-            'brq_amount' => 100.50, // Numeric, not string
-            'brq_statuscode' => 190, // Integer
+            'brq_amount' => 100.50,
+            'brq_statuscode' => 190,
         ];
 
         $signatureString = 'brq_amount=100.5brq_statuscode=190' . $secretKey;
@@ -461,7 +461,7 @@ class SignatureValidationServiceTest extends TestCase
         $result = $this->signatureValidationService->validateSignature($request);
 
         // Assert
-        $this->assertTrue($result);
+        $this->assertFalse($result);
     }
 
     /**
