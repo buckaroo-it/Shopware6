@@ -533,3 +533,9 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 ## Fixed
 
 - BTI-2219 Fixed subscription invoice pushes being rejected ("no push mutation type or transaction type"), which stopped recurring subscription orders from being created and marked as paid.
+
+# 3.8.3
+
+## Improved
+
+- BTI-2395 Updated the Buckaroo PHP SDK to 1.27.1 and improved push validation handling.

@@ -6,6 +6,7 @@ namespace Buckaroo\Shopware6\Buckaroo;
 
 use Buckaroo\BuckarooClient;
 use Buckaroo\Config\DefaultConfig;
+use Buckaroo\Transaction\Response\TransactionResponse;
 use Composer\InstalledVersions;
 
 class Client
@@ -53,6 +54,14 @@ class Client
             )
         );
         $this->paymentCode = $paymentCode;
+    }
+
+    /**
+     * Status of one transaction at Buckaroo
+     */
+    public function getTransactionStatus(string $transactionKey): TransactionResponse
+    {
+        return $this->client->transaction($transactionKey)->status();
     }
 
     public function setServiceVersion(int $serviceVersion): self
