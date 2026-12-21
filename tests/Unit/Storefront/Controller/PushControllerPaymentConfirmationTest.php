@@ -133,6 +133,27 @@ class PushControllerPaymentConfirmationTest extends TestCase
         $this->handlePush($this->pushData($overrides), $confirmation, $this->orderState(false));
     }
 
+    /**
+     * The group transaction push of a giftcard paid with several cards is informational, but it
+     * marks the order paid.
+     */
+    public function testGroupTransactionPushIsLookedUp(): void
+    {
+        $confirmation = $this->createMock(PushStatusConfirmationService::class);
+        $confirmation->expects($this->once())
+            ->method('check')
+            ->with('KEY-PAY', '10001', '10.00', 'EUR', false, self::SALES_CHANNEL_ID)
+            ->willReturn(PushStatusConfirmationService::NOT_CONFIRMED);
+
+        $response = $this->handlePush(
+            $this->pushData(['brq_mutationtype' => 'Informational', 'brq_transaction_type' => 'I150']),
+            $confirmation,
+            $this->orderState(false)
+        );
+
+        $this->assertSame(400, $response->getStatusCode());
+    }
+
     public function testCancelledOrderIsNotReopenedForAnotherPayment(): void
     {
         $transitions = [];

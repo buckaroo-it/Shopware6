@@ -1108,7 +1108,7 @@ class PushController extends StorefrontController
             $this->pushStatusConfirmation === null
             || $this->getPushValue($pushData, 'brq_statuscode') !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
             || (float) $this->getPushValue($pushData, 'brq_amount_credit') > 0
-            || $this->getPushValue($pushData, 'brq_mutationtype') === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
+            || $this->isInformationalPush($pushData)
             || $this->isInvoicePush($pushData)
             || $this->isDataRequestPush($pushData)
         ) {
@@ -1135,6 +1135,21 @@ class PushController extends StorefrontController
                 ? JsonResponse::HTTP_SERVICE_UNAVAILABLE
                 : JsonResponse::HTTP_BAD_REQUEST
         );
+    }
+
+    /**
+     * An informational push changes no payment, except a group transaction push (giftcards paid
+     * with several cards), which is applied as a payment.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isInformationalPush(array $pushData): bool
+    {
+        $mutationType = $this->getPushValue($pushData, 'brq_mutationtype');
+        $transactionType = $this->getPushValue($pushData, 'brq_transaction_type');
+
+        return $mutationType === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
+            && $transactionType !== ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION;
     }
 
     /**
