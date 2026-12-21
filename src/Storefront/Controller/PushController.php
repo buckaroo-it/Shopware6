@@ -21,6 +21,7 @@ use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\ProcessedPushService;
 use Buckaroo\Shopware6\Service\RefundPushService;
 use Buckaroo\Shopware6\Service\SignatureValidationService;
+use Buckaroo\Shopware6\Service\PushStatusConfirmationService;
 use Buckaroo\Shopware6\Service\StateTransitionService;
 use Buckaroo\Shopware6\Service\TransactionService;
 use Buckaroo\Shopware6\Service\UrlService;
@@ -147,6 +148,8 @@ class PushController extends StorefrontController
 
     private RefundPushService $refundPushService;
 
+    private ?PushStatusConfirmationService $pushStatusConfirmation;
+
     public function __construct(
         SignatureValidationService $signatureValidationService,
         TransactionService $transactionService,
@@ -161,6 +164,7 @@ class PushController extends StorefrontController
         ProcessedPushService $processedPushService,
         SalesChannelContextServiceInterface $salesChannelContextService,
         RefundPushService $refundPushService,
+        ?PushStatusConfirmationService $pushStatusConfirmation = null,
     ) {
         $this->signatureValidationService = $signatureValidationService;
         $this->transactionService = $transactionService;
@@ -175,6 +179,7 @@ class PushController extends StorefrontController
         $this->processedPushService = $processedPushService;
         $this->salesChannelContextService = $salesChannelContextService;
         $this->refundPushService = $refundPushService;
+        $this->pushStatusConfirmation = $pushStatusConfirmation;
     }
 
     /**
@@ -368,6 +373,11 @@ class PushController extends StorefrontController
             return $this->response('buckaroo.messages.paymentError', false);
         }
 
+        $refusal = $this->getConfirmationRefusal($pushData, $salesChannelId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
         // Before anything acts on the push: authorize, iDEAL Fast Checkout and payment updates.
         if (!$this->claimPush($pushKey, $orderTransaction)) {
             return $this->response('buckaroo.messages.pushAlreadySend', false);
@@ -496,6 +506,13 @@ class PushController extends StorefrontController
             try {
                 $orderReopened = false;
                 if ($this->stateTransitionService->isOrderState($order, ['cancel'])) {
+                    if (!$this->isStoredTransactionKey($orderTransaction, $originalTransactionKey)) {
+                        $this->logger->warning(
+                            __METHOD__ . '|Push not applied: cancelled order, other transaction|orderId:' . $brqOrderId
+                        );
+
+                        return $this->response('buckaroo.messages.paymentError', false);
+                    }
                     $this->logger->info(__METHOD__ . '|35|');
                     $this->stateTransitionService->changeOrderStatus($order, $context, 'reopen');
                     $orderReopened = true;
@@ -950,9 +967,10 @@ class PushController extends StorefrontController
 
     private function response(
         string $message,
-        bool $status = true
+        bool $status = true,
+        int $httpStatus = JsonResponse::HTTP_OK
     ): JsonResponse {
-        return $this->json(['status' => $status, 'message' => $this->trans($message)]);
+        return $this->json(['status' => $status, 'message' => $this->trans($message)], $httpStatus);
     }
 
     /**
@@ -1253,6 +1271,64 @@ class PushController extends StorefrontController
         }
 
         return '';
+    }
+
+    /**
+     * A push that reports a successful payment is confirmed with Buckaroo before it is applied.
+     * Refunds, informational pushes and subscription invoice pushes are not payments.
+     *
+     * When it is not confirmed the answer is not a 2xx, so Buckaroo sends the push again later:
+     * 400 when Buckaroo does not report the payment, 503 when Buckaroo could not be asked.
+     * Returns null when the push may be applied.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getConfirmationRefusal(array $pushData, string $salesChannelId): ?JsonResponse
+    {
+        if (
+            $this->pushStatusConfirmation === null
+            || $this->getPushValue($pushData, 'brq_statuscode') !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+            || (float) $this->getPushValue($pushData, 'brq_amount_credit') > 0
+            || $this->getPushValue($pushData, 'brq_mutationtype') === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
+            || $this->isInvoicePush($pushData)
+        ) {
+            return null;
+        }
+
+        $result = $this->pushStatusConfirmation->check(
+            $this->getPushValue($pushData, 'brq_transactions'),
+            $this->getPushValue($pushData, 'brq_invoicenumber'),
+            $this->getPushValue($pushData, 'brq_amount'),
+            $this->getPushValue($pushData, 'brq_currency'),
+            $this->isTestPush($pushData),
+            $salesChannelId
+        );
+
+        if ($result === PushStatusConfirmationService::CONFIRMED) {
+            return null;
+        }
+
+        return $this->response(
+            'buckaroo.messages.paymentError',
+            false,
+            $result === PushStatusConfirmationService::LOOKUP_FAILED
+                ? JsonResponse::HTTP_SERVICE_UNAVAILABLE
+                : JsonResponse::HTTP_BAD_REQUEST
+        );
+    }
+
+    /**
+     * Whether the push belongs to the payment stored on the order transaction. When a key is
+     * stored, a push without one cannot show it belongs to that payment either.
+     */
+    private function isStoredTransactionKey(OrderTransactionEntity $orderTransaction, string $transactionKey): bool
+    {
+        $storedKey = $orderTransaction->getCustomFields()['originalTransactionKey'] ?? '';
+        if (!is_string($storedKey) || $storedKey === '') {
+            return true;
+        }
+
+        return $storedKey === $transactionKey;
     }
 
     /**
