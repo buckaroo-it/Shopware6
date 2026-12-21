@@ -584,3 +584,9 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 - BTI-2125 Resolved the PHPStan errors on the 3.8.x release line.
 - BTI-2186 Fixed the failing Extension Verifier check after the shopware-cli update.
+
+# 3.9.1
+
+## Improved
+
+- BTI-2395 Updated the Buckaroo PHP SDK to 1.27.1 and improved push validation handling.
