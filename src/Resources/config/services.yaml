@@ -157,6 +157,13 @@ services:
             ]
     Buckaroo\Shopware6\Service\ProcessedPushService:
         arguments: ['@Doctrine\DBAL\Connection']
+    Buckaroo\Shopware6\Service\PushStatusConfirmationService:
+        arguments:
+            [
+                '@Buckaroo\Shopware6\Service\SettingsService',
+                '@Buckaroo\Shopware6\Helpers\Logger',
+                '%kernel.shopware_version%',
+            ]
     Buckaroo\Shopware6\Service\RefundPushService:
         arguments:
             [
@@ -527,6 +534,7 @@ services:
                 '@Buckaroo\Shopware6\Service\ProcessedPushService',
                 '@Shopware\Core\System\SalesChannel\Context\SalesChannelContextService',
                 '@Buckaroo\Shopware6\Service\RefundPushService',
+                '@Buckaroo\Shopware6\Service\PushStatusConfirmationService',
             ]
         calls:
             - [setContainer, ['@service_container']]
