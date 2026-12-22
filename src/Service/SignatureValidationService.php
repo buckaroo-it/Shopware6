@@ -4,96 +4,131 @@ declare(strict_types=1);
 
 namespace Buckaroo\Shopware6\Service;
 
+use Buckaroo\Config\DefaultConfig;
+use Buckaroo\Handlers\Reply\ReplyHandler;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 class SignatureValidationService
 {
     protected SettingsService $settingsService;
 
-    public function __construct(SettingsService $settingsService)
+    protected LoggerInterface $logger;
+
+    public function __construct(SettingsService $settingsService, LoggerInterface $logger)
     {
         $this->settingsService = $settingsService;
+        $this->logger = $logger;
     }
 
     /**
-     * Generate/calculate the signature with the buckaroo config value and check if thats equal to the signature
-     * received from the push
+     * Validate the Buckaroo push signature.
+     *
+     * Validation is delegated to the Buckaroo PHP SDK (>= 1.27.2), which holds the
+     * push signature algorithm.
      *
      * @return bool
      */
-    public function validateSignature(Request $request, string $salesChannelId = null)
+    public function validateSignature(Request $request, ?string $salesChannelId = null): bool
     {
-        $postData = $request->request->all();
-
-        if (!isset($postData['brq_signature'])) {
-            return false;
-        }
-
-        $signature = $this->calculateSignature($postData, $salesChannelId);
-
-        if ($signature !== $postData['brq_signature']) {
-            return false;
-        }
-
-        return true;
-    }
-    /**
-     * @param array<mixed> $postData
-     *
-     * @return string
-     */
-    public function calculatePushHash(array $postData): string
-    {
-        $copyData = $postData;
-        unset($copyData['brq_signature']);
-        unset($copyData['brq_timestamp']);
-        unset($copyData['brq_customer_name']);
-
-        $sortableArray = $this->buckarooArraySort($copyData);
-
-        $calculatedString = Date("YmdHi");
-        foreach ($sortableArray as $brq_key => $value) {
-            if (is_scalar($value)) {
-                $value = $this->decodePushValue($brq_key, (string)$value);
-                $calculatedString .= $brq_key . '=' . $value;
-            }
-        }
-
-        return SHA1($calculatedString);
+        return $this->validateData($request->request->all(), $salesChannelId);
     }
 
     /**
-     * Determines the signature using array sorting and the SHA1 hash algorithm
+     * The push fields with the values the signature was validated over. Values are decoded
+     * the way Buckaroo signed them, so two encodings of the same signed value are equal.
+     *
+     * @return array<mixed>
+     */
+    public function getSignedPushData(Request $request): array
+    {
+        return $this->normalizeSignedData($request->request->all());
+    }
+
+    /**
+     * @param array<mixed> $postData
+     */
+    private function validateData(array $postData, ?string $salesChannelId): bool
+    {
+        if (!isset($postData['brq_signature']) || !is_string($postData['brq_signature'])) {
+            return false;
+        }
+
+        try {
+            $secretKey = $this->settingsService->getSetting('secretKey', $salesChannelId);
+
+            // A secret key is required to validate the push.
+            if (!is_string($secretKey) || trim($secretKey) === '') {
+                $this->logger->warning(
+                    'Buckaroo push rejected: no secret key is configured for sales channel ' .
+                    ($salesChannelId ?? 'default')
+                );
+
+                return false;
+            }
+
+            $replyHandler = new ReplyHandler(
+                new DefaultConfig(
+                    '',
+                    $secretKey
+                ),
+                $this->normalizeSignedData($postData)
+            );
+
+            $replyHandler->validate();
+
+            return $replyHandler->isValid();
+        } catch (\Throwable $exception) {
+            $this->logger->error(
+                'Buckaroo push signature validation failed: ' . $exception->getMessage()
+            );
+
+            return false;
+        }
+    }
+
+    /**
+     * Restore the fields to the form Buckaroo signed them in before the SDK hashes them:
+     * PHP replaces spaces in field names with underscores, and Buckaroo signs most values
+     * url-decoded, while the SDK only decodes HTML entities.
      *
      * @param array<mixed> $postData
      *
-     * @return string
+     * @return array<mixed>
      */
-    protected function calculateSignature(array $postData, string $salesChannelId = null): string
+    private function normalizeSignedData(array $postData): array
     {
-        $copyData = $postData;
-        unset($copyData['brq_signature']);
+        $normalized = [];
 
-        $sortableArray = $this->buckarooArraySort($copyData);
+        foreach ($postData as $key => $value) {
+            $key = $this->getCorrectKey((string)$key);
 
-        $signatureString = '';
-
-        foreach ($sortableArray as $brq_key => $value) {
-            if (is_scalar($value)) {
-                $brq_key = $this->getCorrectKey((string)$brq_key);
-                $value = $this->decodePushValue($brq_key, (string)$value);
-                $signatureString .= $brq_key . '=' . $value;
+            if (is_string($value)) {
+                $value = $this->decodePushValue($key, $value);
             }
+
+            $normalized[$key] = $value;
         }
 
-        $signatureString .= $this->settingsService->getSetting('secretKey', $salesChannelId);
-
-        $signature = SHA1($signatureString);
-
-        return $signature;
+        return $normalized;
     }
 
+    private function getCorrectKey(string $key): string
+    {
+        if ($key === 'brq_SERVICE_boekenbon_Additional_Info') {
+            $key = 'brq_SERVICE_boekenbon_Additional Info';
+        }
 
+        if ($key === 'brq_SERVICE_knaken_Buyer_UUID') {
+            $key = 'brq_SERVICE_knaken_Buyer UUID';
+        }
+
+        if ($key === 'brq_SERVICE_knaken_Buyer_Name') {
+            $key = 'brq_SERVICE_knaken_Buyer Name';
+        }
+
+        return $key;
+    }
 
     /**
      * @param string $brq_key
@@ -146,45 +181,5 @@ class SignatureValidationService
         }
 
         return $decodedValue;
-    }
-    private function getCorrectKey(string $key): string
-    {
-        if ($key === 'brq_SERVICE_knaken_Buyer_UUID') {
-            $key = 'brq_SERVICE_knaken_Buyer UUID';
-        }
-
-        if ($key === 'brq_SERVICE_knaken_Buyer_Name') {
-            $key = 'brq_SERVICE_knaken_Buyer Name';
-        }
-        return $key;
-    }
-
-    /**
-     * Sort the array so that the signature can be calculated identical to the way buckaroo does.
-     *
-     * @param array<mixed> $arrayToUse
-     *
-     * @return array<mixed> $sortableArray
-     */
-    protected function buckarooArraySort(array $arrayToUse): array
-    {
-        $arrayToSort   = [];
-        $originalArray = [];
-
-        foreach ($arrayToUse as $key => $value) {
-            $arrayToSort[strtolower($key)]   = $value;
-            $originalArray[strtolower($key)] = $key;
-        }
-
-        ksort($arrayToSort);
-
-        $sortableArray = [];
-
-        foreach ($arrayToSort as $key => $value) {
-            $key                 = $originalArray[$key];
-            $sortableArray[$key] = $value;
-        }
-
-        return $sortableArray;
     }
 }

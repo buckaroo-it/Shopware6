@@ -120,8 +120,19 @@
             <argument type="service" id="Buckaroo\Shopware6\Service\RiveryProductImageUrlService"/>
         </service>
 
+        <service id="Buckaroo\Shopware6\Service\ProcessedPushService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Buckaroo\Shopware6\Service\PushStatusConfirmationService">
+            <argument type="service" id="Buckaroo\Shopware6\Service\SettingsService"/>
+            <argument type="service" id="Buckaroo\Shopware6\Helpers\Logger"/>
+            <argument>%kernel.shopware_version%</argument>
+        </service>
+
         <service id="Buckaroo\Shopware6\Service\SignatureValidationService">
             <argument type="service" id="Buckaroo\Shopware6\Service\SettingsService"/>
+            <argument type="service" id="Buckaroo\Shopware6\Helpers\Logger"/>
         </service>
 
         <service id="Buckaroo\Shopware6\Service\TestCredentialsService">
@@ -386,6 +397,8 @@
             <argument type="service" id="Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderRepository"/>
             <argument type="service" id="Buckaroo\Shopware6\Service\OrderService"/>
             <argument type="service" id="Buckaroo\Shopware6\Service\CustomerService"/>
+            <argument type="service" id="Buckaroo\Shopware6\Service\ProcessedPushService"/>
+            <argument type="service" id="Buckaroo\Shopware6\Service\PushStatusConfirmationService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

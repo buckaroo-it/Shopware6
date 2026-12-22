@@ -95,7 +95,8 @@ class OrderStateChangeEvent implements EventSubscriberInterface
         if (
             $customFields['brqPaymentMethod'] == 'Billink' &&
             $this->settingsService->getSetting('BillinkMode', $salesChannelId) == 'authorize' &&
-            $this->settingsService->getSetting('BillinkCreateInvoiceAfterShipment', $salesChannelId)
+            $this->settingsService->getSetting('BillinkCreateInvoiceAfterShipment', $salesChannelId) &&
+            !$this->invoiceService->isInvoiced($order->getId(), $context)
         ) {
             $this->invoiceService->generateInvoice($eventOrder, $context, $salesChannelId);
         }

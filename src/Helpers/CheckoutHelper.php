@@ -132,6 +132,7 @@ class CheckoutHelper
         $orderCriteria->addAssociation('transactions.stateMachineState');
         $orderCriteria->addAssociation('transactions.paymentMethod');
         $orderCriteria->addAssociation('transactions.paymentMethod.plugin');
+        $orderCriteria->addAssociation('currency');
         $orderCriteria->addAssociation('salesChannel');
         $orderCriteria->addAssociation('deliveries');
 

@@ -10,6 +10,12 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 class SettingsService
 {
     /**
+     * Payment methods that the Buckaroo PHP SDK no longer supports. They are not offered in the
+     * checkout, existing orders and settings are kept.
+     */
+    public const UNSUPPORTED_METHODS = ['klarna', 'klarnain', 'knaken'];
+
+    /**
      * @var SystemConfigService
      */
     public $systemConfigService;
@@ -138,6 +144,10 @@ class SettingsService
 
     public function getEnabled(string $method = '', string $salesChannelId = null): bool
     {
+        if (in_array($method, self::UNSUPPORTED_METHODS, true)) {
+            return false;
+        }
+
         return $this->getSetting($method . 'Enabled', $salesChannelId) != 0;
     }
 }

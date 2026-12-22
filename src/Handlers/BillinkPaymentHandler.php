@@ -54,13 +54,6 @@ class BillinkPaymentHandler extends AsyncPaymentHandler
         SalesChannelContext $salesChannelContext,
         string $paymentCode
     ): string {
-        if ($this->getSetting(
-            'BillinkMode',
-            $salesChannelContext->getSalesChannelId()
-        ) == 'authorize'
-        ) {
-            return 'authorize';
-        }
         return 'pay';
     }
 

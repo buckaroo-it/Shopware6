@@ -7,9 +7,10 @@ namespace Buckaroo\Shopware6\Storefront\Controller;
 use Buckaroo\Shopware6\Entity\IdealQrOrder\IdealQrOrderEntity;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Symfony\Component\HttpFoundation\Request;
 use Buckaroo\Shopware6\Helpers\CheckoutHelper;
+use Buckaroo\Shopware6\Helpers\GatewayHelper;
 use Buckaroo\Shopware6\Service\InvoiceService;
 use Symfony\Component\Routing\Annotation\Route;
 use Buckaroo\Shopware6\Events\PushProcessingEvent;
@@ -31,6 +32,8 @@ use Shopware\Core\System\StateMachine\Exception\StateMachineStateNotFoundExcepti
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\CustomerService;
+use Buckaroo\Shopware6\Service\ProcessedPushService;
+use Buckaroo\Shopware6\Service\PushStatusConfirmationService;
 
 class PushController extends StorefrontController
 {
@@ -45,6 +48,35 @@ class PushController extends StorefrontController
         'I072',
         'I069',
         'I108'
+    ];
+
+    /**
+     * Mutation types of a Buckaroo push.
+     */
+    private const PUSH_MUTATION_TYPES = [
+        'collecting',
+        'processing',
+        'informational',
+        'notset',
+    ];
+
+    /**
+     * The push fields that are logged.
+     */
+    private const LOGGED_PUSH_FIELDS = [
+        'brq_transactions',
+        'brq_statuscode',
+        'brq_invoicenumber',
+        'brq_ordernumber',
+        'brq_transaction_method',
+        'brq_primary_service',
+        'brq_transaction_type',
+        'brq_mutationtype',
+        'brq_Type',
+        'brq_InvoiceNumber',
+        'brq_InvoiceStatusCode',
+        'brq_Event',
+        'brq_IsPaid',
     ];
 
     private LoggerInterface $logger;
@@ -66,6 +98,10 @@ class PushController extends StorefrontController
     protected OrderService $orderService;
     protected CustomerService $customerService;
 
+    protected ProcessedPushService $processedPushService;
+
+    protected PushStatusConfirmationService $pushStatusConfirmation;
+
     public function __construct(
         SignatureValidationService $signatureValidationService,
         TransactionService $transactionService,
@@ -77,6 +113,8 @@ class PushController extends StorefrontController
         IdealQrOrderRepository $idealQrRepository,
         OrderService $orderService,
         CustomerService $customerService,
+        ProcessedPushService $processedPushService,
+        PushStatusConfirmationService $pushStatusConfirmation,
     ) {
         $this->signatureValidationService = $signatureValidationService;
         $this->transactionService         = $transactionService;
@@ -88,6 +126,8 @@ class PushController extends StorefrontController
         $this->idealQrRepository     = $idealQrRepository;
         $this->orderService = $orderService;
         $this->customerService = $customerService;
+        $this->processedPushService = $processedPushService;
+        $this->pushStatusConfirmation = $pushStatusConfirmation;
     }
 
     /**
@@ -99,35 +139,60 @@ class PushController extends StorefrontController
     #[Route(path: "/buckaroo/push", defaults: ['_routeScope' => ['storefront']], options: ["seo" => false], name: "buckaroo.payment.push", methods: ["POST"])]
     public function pushBuckaroo(Request $request, SalesChannelContext $salesChannelContext): JsonResponse
     {
+        $claimedPushKey = null;
 
+        try {
+            return $this->handlePush($request, $salesChannelContext, $claimedPushKey);
+        } catch (\Throwable $exception) {
+            // Processing did not complete, so Buckaroo's retry of this push must not be ignored.
+            // @phpstan-ignore-next-line handlePush() sets the claimed key by reference
+            if ($claimedPushKey !== null) {
+                $this->releaseProcessedPush($claimedPushKey);
+            }
+            throw $exception;
+        }
+    }
 
-        $this->logger->info(__METHOD__ . "|1|", [$_POST]);
+    private function handlePush(
+        Request $request,
+        SalesChannelContext $salesChannelContext,
+        ?string &$claimedPushKey
+    ): JsonResponse {
+        $this->logger->info(__METHOD__ . "|1|", $this->getPushLogContext($request));
 
-        $status             = (string)$request->request->get('brq_statuscode');
+        $salesChannelId = $salesChannelContext->getSalesChannelId();
+
+        // The signature is validated before any field of the push is used.
+        if (!$this->signatureValidationService->validateSignature($request, $salesChannelId)) {
+            $this->logger->info(__METHOD__ . "|5|");
+            return $this->response('buckaroo.messages.signatureIncorrect', false);
+        }
+
+        // The fields are read as they were signed, not as posted.
+        $pushData = $this->signatureValidationService->getSignedPushData($request);
+
+        $pushKey = $this->isPushMessage($pushData) ? $this->getProcessedPushKey($pushData) : null;
+        if ($pushKey === null) {
+            $this->logger->warning(__METHOD__ . "|Push rejected: required push fields are missing|");
+            return $this->response('buckaroo.messages.paymentError', false);
+        }
+
+        $status             = $this->getPushValue($pushData, 'brq_statuscode');
         $context            = $salesChannelContext->getContext();
 
-        $brqAmount          = (float)$request->request->get('brq_amount');
-        $brqOrderId         = (string)$request->request->get('ADD_orderId');
-        if ($request->request->has('brq_AdditionalParameters_orderId')) {
-            $brqOrderId = (string)$request->request->get('brq_AdditionalParameters_orderId');
-        }
+        $brqAmount          = (float)$this->getPushValue($pushData, 'brq_amount');
+        $brqOrderId         = $this->getAdditionalParameter($pushData, 'orderId');
+        $brqAmountCredit    = (float)$this->getPushValue($pushData, 'brq_amount_credit');
+        $brqInvoicenumber   = $this->getPushValue($pushData, 'brq_invoicenumber');
+        $orderTransactionId = $this->getAdditionalParameter($pushData, 'orderTransactionId');
+        $brqTransactionType = $this->getPushValue($pushData, 'brq_transaction_type');
+        $paymentMethod      = $this->getPushValue($pushData, 'brq_primary_service');
+        $mutationType       = $this->getPushValue($pushData, 'brq_mutationtype');
+        $brqPaymentMethod   = $this->getPushValue($pushData, 'brq_transaction_method');
+        $originalTransactionKey = $this->getPushValue($pushData, 'brq_transactions');
 
-        $brqAmountCredit    = (float)$request->request->get('brq_amount_credit', 0);
-        $brqInvoicenumber   = (string)$request->request->get('brq_invoicenumber');
-        $orderTransactionId = (string)$request->request->get('ADD_orderTransactionId');
-        if ($request->request->has('brq_AdditionalParameters_orderTransactionId')) {
-            $orderTransactionId = (string)$request->request->get('brq_AdditionalParameters_orderTransactionId');
-        }
-
-        $brqTransactionType = (string)$request->request->get('brq_transaction_type');
-        $paymentMethod      = (string)$request->request->get('brq_primary_service');
-        $mutationType       = (string)$request->request->get('brq_mutationtype');
-        $brqPaymentMethod   = (string)$request->request->get('brq_transaction_method');
-        $originalTransactionKey   = (string)$request->request->get('brq_transactions');
-        $salesChannelId     =  $salesChannelContext->getSalesChannelId();
-
-        if ($this->isIdealQrRequest($request)) {
-            $entity = $this->getIdealQrEntity($request, $salesChannelContext);
+        if ($this->isIdealQrRequest($brqInvoicenumber)) {
+            $entity = $this->getIdealQrEntity($brqInvoicenumber, $salesChannelContext);
             if ($entity !== null) {
                 $brqOrderId = $entity->getOrderId();
                 $orderTransactionId = $entity->getOrderTransactionId();
@@ -138,13 +203,28 @@ class PushController extends StorefrontController
             return $this->response('buckaroo.messages.paymentError', false);
         }
 
-        if (!$this->signatureValidationService->validateSignature(
-            $request,
-            $salesChannelId
-        ) && !$this->isIdealFastCheckout($request)) {
-            $this->logger->info(__METHOD__ . "|5|");
-            return $this->response('buckaroo.messages.signatureIncorrect', false);
+        $orderTransaction = $this->findPushOrderTransaction(
+            $pushData,
+            $brqOrderId,
+            $orderTransactionId,
+            $salesChannelId,
+            $context
+        );
+        if ($orderTransaction === null) {
+            return $this->response('buckaroo.messages.paymentError', false);
         }
+
+        $refusal = $this->getConfirmationRefusal($pushData, $salesChannelId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        // Before anything acts on the push: authorize, iDEAL Fast Checkout and payment updates.
+        if (!$this->processedPushService->claim($pushKey, $orderTransactionId)) {
+            $this->logger->info(__METHOD__ . "|push already processed|" . $pushKey);
+            return $this->response('buckaroo.messages.pushAlreadySend', false);
+        }
+        $claimedPushKey = $pushKey;
 
         if ($this->isIdealFastCheckout($request)) {
             $this->updateIdealFastCheckout($request, $salesChannelContext);
@@ -156,7 +236,13 @@ class PushController extends StorefrontController
         );
         $this->eventDispatcher->dispatch($event);
 
+        // An invoice push is handled by the listeners of the event, nothing below applies to it.
+        if ($this->isInvoicePush($pushData)) {
+            return $this->response('buckaroo.messages.pushInterrupted');
+        }
+
         if (!$event->canContinue()) {
+            $this->releaseProcessedPush($pushKey);
             return $this->response('buckaroo.messages.pushInterrupted');
         }
         // end handle event
@@ -194,10 +280,6 @@ class PushController extends StorefrontController
 
         if ($order === null) {
             return $this->response('buckaroo.messages.paymentError', false);
-        }
-
-        if (!$this->checkDuplicatePush($order, $orderTransactionId, $context)) {
-            return $this->response('buckaroo.messages.pushAlreadySend', false);
         }
 
         if ($brqTransactionType != ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION) {
@@ -271,6 +353,13 @@ class PushController extends StorefrontController
             $this->logger->info(__METHOD__ . "|30|");
             try {
                 if ($this->stateTransitionService->isOrderState($order, ['cancel'])) {
+                    if (!$this->isStoredTransactionKey($orderTransaction, $originalTransactionKey)) {
+                        $this->logger->warning(
+                            __METHOD__ . '|Push not applied: cancelled order, other transaction|orderId:' . $brqOrderId
+                        );
+
+                        return $this->response('buckaroo.messages.paymentError', false);
+                    }
                     $this->logger->info(__METHOD__ . "|35|");
                     $this->stateTransitionService->changeOrderStatus($order, $context, 'reopen');
                 }
@@ -517,41 +606,412 @@ class PushController extends StorefrontController
 
     private function response(
         string $message,
-        bool $status = true
+        bool $status = true,
+        int $httpStatus = JsonResponse::HTTP_OK
     ): JsonResponse {
-        return $this->json(['status' => $status, 'message' => $this->trans($message)]);
+        return $this->json(['status' => $status, 'message' => $this->trans($message)], $httpStatus);
     }
 
-    private function checkDuplicatePush(
-        OrderEntity $order,
+    /**
+     * Return the order transaction of the push when the push belongs to an order of the
+     * current sales channel, and matches that order's transaction and currency.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function findPushOrderTransaction(
+        array $pushData,
+        string $orderId,
         string $orderTransactionId,
+        string $salesChannelId,
         Context $context
+    ): ?OrderTransactionEntity {
+        $order = $this->checkoutHelper->getOrderById($orderId, $context);
+        if ($order === null) {
+            $this->logger->warning(__METHOD__ . "|Push rejected: order not found|orderId:" . $orderId);
+            return null;
+        }
+
+        if ($order->getSalesChannelId() !== $salesChannelId) {
+            $this->logger->warning(
+                __METHOD__ . "|Push rejected: order belongs to another sales channel|orderId:" . $orderId
+            );
+            return null;
+        }
+
+        $transactions = $order->getTransactions();
+        $orderTransaction = $transactions?->get($orderTransactionId);
+        if ($orderTransaction === null) {
+            $this->logger->warning(
+                __METHOD__ . "|Push rejected: transaction is not on the order|orderId:" . $orderId .
+                "|transactionId:" . $orderTransactionId
+            );
+            return null;
+        }
+
+        if (!$this->isPushForWebsite($pushData, $salesChannelId)) {
+            $this->logger->warning(
+                __METHOD__ . "|Push rejected: website key does not match the sales channel|orderId:" . $orderId
+            );
+            return null;
+        }
+
+        if (!$this->isPushForEnvironment($pushData, $orderTransaction, $salesChannelId)) {
+            $this->logger->warning(
+                __METHOD__ . "|Push rejected: test push for a payment method configured live|orderId:" . $orderId .
+                "|transactionId:" . $orderTransactionId
+            );
+            return null;
+        }
+
+        $currency = $this->getPushField($pushData, 'brq_currency', 'brq_Currency');
+        $orderCurrency = $order->getCurrency()?->getIsoCode();
+        if ($currency !== '' && strcasecmp($currency, (string)$orderCurrency) !== 0) {
+            $this->logger->warning(
+                __METHOD__ . "|Push rejected: currency does not match the order|orderId:" . $orderId .
+                "|currency:" . $currency . "|orderCurrency:" . $orderCurrency
+            );
+            return null;
+        }
+
+        return $orderTransaction;
+    }
+
+    /**
+     * A push that names a website key must name the one of the sales channel.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isPushForWebsite(array $pushData, string $salesChannelId): bool
+    {
+        $websiteKey = $this->getPushField($pushData, 'brq_websitekey', 'brq_WebsiteKey');
+        if ($websiteKey === '') {
+            return true;
+        }
+
+        $configuredWebsiteKey = $this->checkoutHelper->getSettingsValue('websiteKey', $salesChannelId);
+
+        return is_scalar($configuredWebsiteKey) &&
+            strcasecmp($websiteKey, trim((string)$configuredWebsiteKey)) === 0;
+    }
+
+    /**
+     * A test push is only accepted for a payment method configured for the test environment.
+     * Payment links are always sent with the environment of Pay Per Email.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isPushForEnvironment(
+        array $pushData,
+        OrderTransactionEntity $orderTransaction,
+        string $salesChannelId
     ): bool {
-        $rand = range(0, 6, 2);
-        shuffle($rand);
-        usleep(array_shift($rand) * 1000000);
-        $postData = $_POST;
-        $calculated = $this->signatureValidationService->calculatePushHash($postData);
-        $this->logger->info(__METHOD__ . "|calculated|" . $calculated);
+        if (!$this->isTestPush($pushData)) {
+            return true;
+        }
 
-        $customFields = $this->transactionService->getCustomFields($order, $context);
-        $pushHash = isset($customFields['pushHash']) ? $customFields['pushHash'] : '';
+        $buckarooKey = $this->getAdditionalParameter($pushData, 'fromPayLink') !== ''
+            ? 'payperemail'
+            : $this->getBuckarooKey($orderTransaction);
 
-        $this->logger->info(__METHOD__ . "|pushHash|" . $pushHash);
-        $customFields['pushHash'] = $calculated;
-        $this->transactionService->updateTransactionCustomFields($orderTransactionId, $customFields);
-        if ($pushHash == $calculated) {
-            $this->logger->info(__METHOD__ . "|pushHash == calculated|");
+        // Same rule as ClientService: every value other than live is the test environment.
+        return $buckarooKey !== null
+            && $this->checkoutHelper->getSettingsValue($buckarooKey . 'Environment', $salesChannelId) !== 'live';
+    }
+
+    /**
+     * The first non-empty of the given fields, trimmed. Payment pushes name their metadata in
+     * lower case, subscription invoice pushes in PascalCase.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getPushField(array $pushData, string ...$fields): string
+    {
+        foreach ($fields as $field) {
+            $value = trim($this->getPushValue($pushData, $field));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function getAdditionalParameter(array $pushData, string $name): string
+    {
+        return $this->getPushField($pushData, 'brq_AdditionalParameters_' . $name, 'ADD_' . $name);
+    }
+
+    private function getBuckarooKey(OrderTransactionEntity $orderTransaction): ?string
+    {
+        $handlerIdentifier = $orderTransaction->getPaymentMethod()?->getHandlerIdentifier();
+        if ($handlerIdentifier === null) {
+            return null;
+        }
+
+        foreach (GatewayHelper::GATEWAYS as $gateway) {
+            $paymentMethod = new $gateway();
+            if ($paymentMethod->getPaymentHandler() === $handlerIdentifier) {
+                return $paymentMethod->getBuckarooKey();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getPushLogContext(Request $request): array
+    {
+        $context = [];
+        foreach (self::LOGGED_PUSH_FIELDS as $field) {
+            if ($request->request->has($field)) {
+                $context[$field] = (string)$request->request->get($field);
+            }
+        }
+
+        return $context;
+    }
+
+    /**
+     * A push carries a Buckaroo mutation type, and either a transaction type or, for a
+     * data request (Klarna MoR reserve), the data request key. Buckaroo sends the data
+     * request push without a mutation type, so a data request key is enough there.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isPushMessage(array $pushData): bool
+    {
+        if ($this->isInvoicePush($pushData)) {
+            return true;
+        }
+
+        $mutationType = strtolower(trim($this->getPushValue($pushData, 'brq_mutationtype')));
+        if ($mutationType === '') {
+            return $this->getDataRequestKey($pushData) !== '';
+        }
+
+        if (!in_array($mutationType, self::PUSH_MUTATION_TYPES, true)) {
             return false;
         }
 
-        return true;
+        return preg_match('/^[A-Z][0-9]{3}$/i', trim($this->getPushValue($pushData, 'brq_transaction_type'))) === 1
+            || $this->getDataRequestKey($pushData) !== '';
     }
 
-    protected function isIdealQrRequest(Request $request): bool
+    /**
+     * Buckaroo transaction keys are unique per payment, refund, etc. (a data request push
+     * carries its data request key instead). Together with the status code, transaction
+     * type and mutation type they identify a push, so an informational push never blocks
+     * the processing push of the same transaction.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getProcessedPushKey(array $pushData): ?string
     {
-        $invoice = $request->request->get('brq_invoicenumber');
-        return is_string($invoice) && strpos($invoice, IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX) !== false;
+        if ($this->isInvoicePush($pushData)) {
+            return $this->getInvoicePushKey($pushData);
+        }
+
+        $transactionKey = trim($this->getPushValue($pushData, 'brq_transactions'));
+        if ($transactionKey === '') {
+            $transactionKey = $this->getDataRequestKey($pushData);
+        }
+        $status = trim($this->getPushValue($pushData, 'brq_statuscode'));
+
+        if ($transactionKey === '' || $status === '') {
+            return null;
+        }
+
+        return strtoupper(implode('|', [
+            $transactionKey,
+            $status,
+            trim($this->getPushValue($pushData, 'brq_transaction_type')),
+            trim($this->getPushValue($pushData, 'brq_mutationtype')),
+        ]));
+    }
+
+    /**
+     * Subscription invoice pushes (brq_Type RegularInvoice and friends) carry no mutation type,
+     * transaction type, transaction key or status code: they are identified by the invoice key.
+     * They are handled by listeners of PushProcessingEvent (the Subscriptions plugin creates the
+     * recurring order and marks it paid from them), so they must reach that event.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isInvoicePush(array $pushData): bool
+    {
+        return trim($this->getPushValue($pushData, 'brq_InvoiceKey')) !== ''
+            && trim($this->getPushValue($pushData, 'brq_Type')) !== '';
+    }
+
+    /**
+     * One invoice gets several pushes (invoice created, collection started, paid, ...), each a
+     * different event. Buckaroo's retries of one event repeat its event and event time, so those
+     * identify a single push.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getInvoicePushKey(array $pushData): ?string
+    {
+        $invoiceKey = trim($this->getPushValue($pushData, 'brq_InvoiceKey'));
+        $eventDateTime = trim($this->getPushValue($pushData, 'brq_EventDateTime'));
+
+        if ($invoiceKey === '' || $eventDateTime === '') {
+            return null;
+        }
+
+        return strtoupper(implode('|', [
+            'INVOICE',
+            $invoiceKey,
+            trim($this->getPushValue($pushData, 'brq_Event')),
+            $eventDateTime,
+            trim($this->getPushValue($pushData, 'brq_InvoiceStatusCode')),
+        ]));
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function getDataRequestKey(array $pushData): string
+    {
+        foreach (['brq_datarequest', 'brq_DataRequest'] as $field) {
+            $dataRequestKey = trim($this->getPushValue($pushData, $field));
+            if ($dataRequestKey !== '') {
+                return $dataRequestKey;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * A push that reports a successful payment is confirmed with Buckaroo before it is applied.
+     * Refunds, informational pushes and subscription invoice pushes are not payments.
+     *
+     * When it is not confirmed the answer is not a 2xx, so Buckaroo sends the push again later:
+     * 400 when Buckaroo does not report the payment, 503 when Buckaroo could not be asked.
+     * Returns null when the push may be applied.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function getConfirmationRefusal(array $pushData, string $salesChannelId): ?JsonResponse
+    {
+        if (
+            $this->getPushValue($pushData, 'brq_statuscode') !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+            || (float) $this->getPushValue($pushData, 'brq_amount_credit') > 0
+            || $this->isInformationalPush($pushData)
+            || $this->isInvoicePush($pushData)
+            || $this->isDataRequestPush($pushData)
+        ) {
+            return null;
+        }
+
+        $result = $this->pushStatusConfirmation->check(
+            $this->getPushValue($pushData, 'brq_transactions'),
+            $this->getPushValue($pushData, 'brq_invoicenumber'),
+            $this->getPushValue($pushData, 'brq_amount'),
+            $this->getPushValue($pushData, 'brq_currency'),
+            $this->isTestPush($pushData),
+            $salesChannelId
+        );
+
+        if ($result === PushStatusConfirmationService::CONFIRMED) {
+            return null;
+        }
+
+        return $this->response(
+            'buckaroo.messages.paymentError',
+            false,
+            $result === PushStatusConfirmationService::LOOKUP_FAILED
+                ? JsonResponse::HTTP_SERVICE_UNAVAILABLE
+                : JsonResponse::HTTP_BAD_REQUEST
+        );
+    }
+
+    /**
+     * An informational push changes no payment, except a group transaction push (giftcards paid
+     * with several cards), which is applied as a payment.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isInformationalPush(array $pushData): bool
+    {
+        $mutationType = $this->getPushValue($pushData, 'brq_mutationtype');
+        $transactionType = $this->getPushValue($pushData, 'brq_transaction_type');
+
+        return $mutationType === ResponseStatus::BUCKAROO_MUTATION_TYPE_INFORMATIONAL
+            && $transactionType !== ResponseStatus::BUCKAROO_AUTHORIZE_TYPE_GROUP_TRANSACTION;
+    }
+
+    /**
+     * A data request push (Klarna reserve) carries a data request key instead of a transaction key,
+     * so there is no transaction to look up.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isDataRequestPush(array $pushData): bool
+    {
+        return trim($this->getPushValue($pushData, 'brq_transactions')) === ''
+            && $this->getDataRequestKey($pushData) !== '';
+    }
+
+    /**
+     * Whether the push belongs to the payment stored on the order transaction. When a key is
+     * stored, a push without one cannot show it belongs to that payment either.
+     */
+    private function isStoredTransactionKey(OrderTransactionEntity $orderTransaction, string $transactionKey): bool
+    {
+        $storedKey = $orderTransaction->getCustomFields()['originalTransactionKey'] ?? '';
+        if (!is_string($storedKey) || $storedKey === '') {
+            return true;
+        }
+
+        return $storedKey === $transactionKey;
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function isTestPush(array $pushData): bool
+    {
+        return !in_array(
+            strtolower($this->getPushField($pushData, 'brq_test', 'brq_IsTest')),
+            ['', 'false', '0'],
+            true
+        );
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function getPushValue(array $pushData, string $field): string
+    {
+        $value = $pushData[$field] ?? '';
+
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * Forget a push whose processing failed, so Buckaroo's retry of it is not ignored.
+     */
+    private function releaseProcessedPush(string $pushKey): void
+    {
+        try {
+            $this->processedPushService->release($pushKey);
+        } catch (\Throwable $exception) {
+            $this->logger->warning(
+                __METHOD__ . "|could not release processed push|" . $pushKey . "|" . $exception->getMessage()
+            );
+        }
+    }
+
+    protected function isIdealQrRequest(string $invoiceNumber): bool
+    {
+        return strpos($invoiceNumber, IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX) !== false;
     }
 
     protected function isIdealFastCheckout(Request $request): bool
@@ -560,13 +1020,9 @@ class PushController extends StorefrontController
         return $transactionFlow === 'Fast_Checkout';
     }
 
-    protected function getIdealQrEntity(Request $request, SalesChannelContext $salesChannelContext): ?IdealQrOrderEntity
+    protected function getIdealQrEntity(string $invoiceNumber, SalesChannelContext $salesChannelContext): ?IdealQrOrderEntity
     {
-        if (!is_scalar($request->request->get('brq_invoicenumber'))) {
-            return null;
-        }
-
-        $invoice = str_replace(IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX, "", (string)$request->request->get('brq_invoicenumber'));
+        $invoice = str_replace(IdealQrPaymentHandler::IDEAL_QR_INVOICE_PREFIX, "", $invoiceNumber);
         return $this->idealQrRepository->findByInvoice((int)$invoice, $salesChannelContext);
     }
 

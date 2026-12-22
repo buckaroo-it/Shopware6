@@ -340,3 +340,8 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 
 - BP-4426-Refactor-Shopware-6-Frontend
 - BP-4495 (Migration Fix)
+
+# 2.9.3
+
+- BTI-2395 Updated the Buckaroo PHP SDK to 1.27.2 and improved push validation handling.
+- BTI-2395 Klarna Pay later (pay), Klarna Slice it and goSettle (Knaken) are no longer offered in the checkout, and Billink no longer has a separate authorize/capture mode, because the PHP SDK no longer supports them.

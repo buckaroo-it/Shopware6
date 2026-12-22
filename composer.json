@@ -2,7 +2,7 @@
     "name": "buckaroo/shopware6",
     "description": "Buckaroo payment provider plugin for Shopware 6",
     "type": "shopware-platform-plugin",
-    "version": "2.9.2",
+    "version": "2.9.3",
     "license": "proprietary",
     "minimum-stability": "stable",
     "require": {
@@ -11,7 +11,7 @@
         "ext-json": "*",
         "ext-pcre": "*",
         "ext-fileinfo": "*",
-        "buckaroo/sdk": "^1.18.0",
+        "buckaroo/sdk": "^1.27.2",
         "shopware/core": "6.5.* || ^6.6 <6.7.0"
     },
     "authors": [{
