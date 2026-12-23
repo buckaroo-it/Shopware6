@@ -216,6 +216,26 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     }
 
     /**
+     * A Reserve push for an authorized payment without a stored data request key (the
+     * processing of the first Reserve push stopped after the payment was authorized)
+     * stores the key and leaves the payment authorized.
+     */
+    public function testReservePushForAnAuthorizedPaymentWithoutKeyStoresTheKey(): void
+    {
+        $transactionService = $this->transactionService([]);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['dataRequestKey' => 'DR-RESERVE']);
+
+        $response = $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates(true));
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
      * A stored data request key is kept, and only the Reserve push stores one.
      *
      * @dataProvider keptKeyVariants

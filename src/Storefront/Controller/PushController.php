@@ -824,9 +824,10 @@ class PushController extends StorefrontController
     }
 
     /**
-     * The payment is left as it is. When the Reserve push is for a payment that is not
-     * authorized (it failed or was cancelled first) and no data request key is stored yet,
-     * the key is stored, so the reservation can still be cancelled from the administration.
+     * The payment is left as it is. When a Reserve push arrives and no data request key is
+     * stored yet (the payment failed or was cancelled first, or the processing of the first
+     * Reserve push stopped after the payment was authorized), the key is stored, so the
+     * reservation can still be captured or cancelled.
      *
      * @param array<mixed> $pushData
      */
@@ -836,22 +837,6 @@ class PushController extends StorefrontController
         string $orderTransactionId,
         Context $context
     ): JsonResponse {
-        $logContext = [
-            'orderTransactionId' => $orderTransactionId,
-            'action' => $this->getPushActionCode($pushData),
-        ];
-
-        if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
-            $this->logger->info(__METHOD__ . '|Reservation push for an authorized payment skipped', $logContext);
-
-            return $this->response('buckaroo.messages.skippedPush');
-        }
-
-        $this->logger->warning(
-            __METHOD__ . '|Reservation push for a payment that cannot be authorized skipped',
-            $logContext
-        );
-
         $storedKey = $this->transactionService->getCustomFields($order, $context)['dataRequestKey'] ?? '';
         if (
             strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0
@@ -863,6 +848,20 @@ class PushController extends StorefrontController
                 $orderTransactionId,
                 $context,
                 ['dataRequestKey' => $dataRequestKey]
+            );
+        }
+
+        $logContext = [
+            'orderTransactionId' => $orderTransactionId,
+            'action' => $this->getPushActionCode($pushData),
+        ];
+
+        if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
+            $this->logger->info(__METHOD__ . '|Reservation push for an authorized payment skipped', $logContext);
+        } else {
+            $this->logger->warning(
+                __METHOD__ . '|Reservation push for a payment that cannot be authorized skipped',
+                $logContext
             );
         }
 
