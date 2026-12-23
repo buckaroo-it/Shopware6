@@ -42,8 +42,6 @@ use Symfony\Component\Routing\Annotation\Route;
 
 class PushController extends StorefrontController
 {
-    private const KLARNA_RESERVE_ACTION = 'Reserve';
-
     public const AUTHORIZE_REQUESTS = [
         'I872',
         'V054',
@@ -102,6 +100,8 @@ class PushController extends StorefrontController
         'informational',
         'notset',
     ];
+
+    private const KLARNA_RESERVE_ACTION = 'Reserve';
 
     /**
      * The only push parameters that are logged. The push body also carries the signature,
