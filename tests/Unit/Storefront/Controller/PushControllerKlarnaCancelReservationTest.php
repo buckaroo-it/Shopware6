@@ -149,6 +149,104 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     }
 
     /**
+     * A Reserve push for a reservation that is already authorized is not its capture:
+     * the payment stays authorized and is not recorded as captured.
+     *
+     * @dataProvider reservePushVariants
+     *
+     * @param array<string, string> $overrides
+     * @param array<int, string>    $without
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('reservePushVariants')]
+    public function testReservePushForAnAuthorizedPaymentChangesNothing(array $overrides, array $without): void
+    {
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        $response = $this->handlePush(
+            $this->reservePushData($overrides, $without),
+            $transactionService,
+            $this->untouchedStates()
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * @return array<string, array{0: array<string, string>, 1: array<int, string>}>
+     */
+    public static function reservePushVariants(): array
+    {
+        return [
+            'reserve push' => [[], []],
+            'action in other case' => [['brq_actioncode' => 'reserve'], []],
+            'without primary service' => [[], ['brq_primary_service']],
+        ];
+    }
+
+    /**
+     * The Reserve push of a new reservation still authorizes the payment and stores the
+     * data request key, without recording a capture.
+     */
+    public function testReservePushForAnOpenPaymentAuthorizesIt(): void
+    {
+        $transactionService = $this->transactionService([]);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(
+                self::TRANSACTION_ID,
+                $this->isInstanceOf(Context::class),
+                $this->callback(static fn (array $data): bool => ($data['dataRequestKey'] ?? null) === 'DR-RESERVE'
+                    && !array_key_exists('captured', $data))
+            );
+
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('canTransitionStatus')->willReturn(true);
+        $stateTransitionService->expects($this->once())
+            ->method('transitionPaymentState')
+            ->with('authorize', self::TRANSACTION_ID, $this->isInstanceOf(Context::class));
+
+        $response = $this->handlePush($this->reservePushData(), $transactionService, $stateTransitionService);
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.paymentUpdated'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * The fields of a Klarna (MoR) Reserve push: no mutation type and no transaction key.
+     *
+     * @param array<string, string> $overrides
+     * @param array<int, string>    $without
+     *
+     * @return array<string, string>
+     */
+    private function reservePushData(array $overrides = [], array $without = []): array
+    {
+        $data = $overrides + [
+            'ADD_orderId' => 'order-id',
+            'ADD_orderTransactionId' => self::TRANSACTION_ID,
+            'brq_actioncode' => 'Reserve',
+            'brq_datarequest' => 'DR-RESERVE',
+            'brq_invoicenumber' => 'INV-001',
+            'brq_primary_service' => 'klarna',
+            'brq_SERVICE_klarna_Country' => 'NL',
+            'brq_SERVICE_klarna_PaymentMethod' => 'INVOICE',
+            'brq_statuscode' => '190',
+            'brq_statuscode_detail' => 'S990',
+            'brq_statusmessage' => 'The request was successful.',
+        ];
+
+        return array_diff_key($data, array_flip($without));
+    }
+
+    /**
      * @param array<mixed> $customFields
      *
      * @return TransactionService&MockObject

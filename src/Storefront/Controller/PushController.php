@@ -42,6 +42,8 @@ use Symfony\Component\Routing\Annotation\Route;
 
 class PushController extends StorefrontController
 {
+    private const KLARNA_RESERVE_ACTION = 'Reserve';
+
     public const AUTHORIZE_REQUESTS = [
         'I872',
         'V054',
@@ -468,6 +470,14 @@ class PushController extends StorefrontController
             return $this->handleKlarnaReservationCancelPush($status, $orderTransactionId, $context);
         }
 
+        if ($this->isReservePushForAuthorizedPayment($pushData, $status, $orderTransactionId, $context)) {
+            $this->logger->info(__METHOD__ . '|Reserve push for a payment that is already authorized skipped', [
+                'orderTransactionId' => $orderTransactionId,
+            ]);
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
         $totalPrice = $order->getPrice()->getTotalPrice();
 
         // Check if the push is a refund request or cancel authorize
@@ -772,6 +782,25 @@ class PushController extends StorefrontController
         );
 
         return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * Klarna (MoR) confirms the reservation with a data request push (action Reserve). Only the
+     * Pay on the reservation captures it, so a Reserve push for a payment that can no longer be
+     * authorized (already authorized or further) changes nothing: it is not the capture.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isReservePushForAuthorizedPayment(
+        array $pushData,
+        string $status,
+        string $orderTransactionId,
+        Context $context
+    ): bool {
+        return $status === ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+            && $this->isDataRequestPush($pushData)
+            && strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0
+            && !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
     }
 
     /**
