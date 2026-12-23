@@ -104,6 +104,17 @@ class PushController extends StorefrontController
     private const KLARNA_RESERVE_ACTION = 'Reserve';
 
     /**
+     * Klarna (MoR) data request actions that confirm or change a reservation without
+     * capturing it. CancelReservation is handled on its own.
+     */
+    private const KLARNA_RESERVATION_ACTIONS = [
+        self::KLARNA_RESERVE_ACTION,
+        KlarnaMorService::ACTION_UPDATE_RESERVATION,
+        KlarnaMorService::ACTION_EXTEND_RESERVATION,
+        KlarnaMorService::ACTION_ADD_SHIPPING_INFO,
+    ];
+
+    /**
      * The only push parameters that are logged. The push body also carries the signature,
      * customer personal data (iDEAL Fast Checkout) and ADD_ parameters such as the context
      * token, none of which may end up in the logs.
@@ -470,12 +481,8 @@ class PushController extends StorefrontController
             return $this->handleKlarnaReservationCancelPush($status, $orderTransactionId, $context);
         }
 
-        if ($this->isReservePushForAuthorizedPayment($pushData, $status, $orderTransactionId, $context)) {
-            $this->logger->info(__METHOD__ . '|Reserve push for a payment that is already authorized skipped', [
-                'orderTransactionId' => $orderTransactionId,
-            ]);
-
-            return $this->response('buckaroo.messages.skippedPush');
+        if ($this->isReservationPushForUnauthorizablePayment($pushData, $status, $orderTransactionId, $context)) {
+            return $this->handleReservationPushForUnauthorizablePayment($pushData, $order, $orderTransactionId, $context);
         }
 
         $totalPrice = $order->getPrice()->getTotalPrice();
@@ -785,22 +792,98 @@ class PushController extends StorefrontController
     }
 
     /**
-     * Klarna (MoR) confirms the reservation with a data request push (action Reserve). Only the
-     * Pay on the reservation captures it, so a Reserve push for a payment that can no longer be
-     * authorized (already authorized or further) changes nothing: it is not the capture.
+     * Klarna (MoR) confirms, updates and extends a reservation, and adds shipping info to it,
+     * with data request pushes. Only the Pay on the reservation captures it, so such a push
+     * for a payment that can no longer be authorized (authorized, settled, failed or
+     * cancelled) is not the capture and must not change the payment.
      *
      * @param array<mixed> $pushData
      */
-    private function isReservePushForAuthorizedPayment(
+    private function isReservationPushForUnauthorizablePayment(
         array $pushData,
         string $status,
         string $orderTransactionId,
         Context $context
     ): bool {
-        return $status === ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
-            && $this->isDataRequestPush($pushData)
-            && strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0
-            && !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
+        if (
+            $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+            || !$this->isDataRequestPush($pushData)
+            || $this->isKlarnaKpPush($pushData)
+        ) {
+            return false;
+        }
+
+        $action = $this->getPushActionCode($pushData);
+        foreach (self::KLARNA_RESERVATION_ACTIONS as $reservationAction) {
+            if (strcasecmp($action, $reservationAction) === 0) {
+                return !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The payment is left as it is. When the Reserve push is for a payment that is not
+     * authorized (it failed or was cancelled first) and no data request key is stored yet,
+     * the key is stored, so the reservation can still be cancelled from the administration.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function handleReservationPushForUnauthorizablePayment(
+        array $pushData,
+        OrderEntity $order,
+        string $orderTransactionId,
+        Context $context
+    ): JsonResponse {
+        $logContext = [
+            'orderTransactionId' => $orderTransactionId,
+            'action' => $this->getPushActionCode($pushData),
+        ];
+
+        if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
+            $this->logger->info(__METHOD__ . '|Reservation push for an authorized payment skipped', $logContext);
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
+        $this->logger->warning(
+            __METHOD__ . '|Reservation push for a payment that cannot be authorized skipped',
+            $logContext
+        );
+
+        $storedKey = $this->transactionService->getCustomFields($order, $context)['dataRequestKey'] ?? '';
+        if (
+            strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0
+            && (!is_string($storedKey) || $storedKey === '')
+        ) {
+            $dataRequestKey = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
+                ?: $this->getDataRequestKey($pushData);
+            $this->transactionService->saveTransactionData(
+                $orderTransactionId,
+                $context,
+                ['dataRequestKey' => $dataRequestKey]
+            );
+        }
+
+        return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * Klarna KP pushes name their method klarnakp: in brq_primary_service on the reserve push,
+     * in brq_transaction_method on the financial pushes.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isKlarnaKpPush(array $pushData): bool
+    {
+        foreach (['brq_primary_service', 'brq_transaction_method'] as $field) {
+            if (strtolower(trim($this->getPushValue($pushData, $field))) === 'klarnakp') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

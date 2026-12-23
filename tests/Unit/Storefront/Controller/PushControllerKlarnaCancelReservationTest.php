@@ -149,8 +149,9 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     }
 
     /**
-     * A Reserve push for a reservation that is already authorized is not its capture:
-     * the payment stays authorized and is not recorded as captured.
+     * A Reserve, UpdateReservation, ExtendReservation or AddShippingInfo push for a
+     * reservation that is already authorized is not its capture: the payment stays
+     * authorized and is not recorded as captured.
      *
      * @dataProvider reservePushVariants
      *
@@ -158,7 +159,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
      * @param array<int, string>    $without
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('reservePushVariants')]
-    public function testReservePushForAnAuthorizedPaymentChangesNothing(array $overrides, array $without): void
+    public function testReservationPushForAnAuthorizedPaymentChangesNothing(array $overrides, array $without): void
     {
         $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
         $transactionService->expects($this->never())->method('saveTransactionData');
@@ -166,7 +167,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
         $response = $this->handlePush(
             $this->reservePushData($overrides, $without),
             $transactionService,
-            $this->untouchedStates()
+            $this->untouchedStates(true)
         );
 
         $this->assertSame(
@@ -184,7 +185,98 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
             'reserve push' => [[], []],
             'action in other case' => [['brq_actioncode' => 'reserve'], []],
             'without primary service' => [[], ['brq_primary_service']],
+            'update reservation' => [['brq_actioncode' => 'UpdateReservation', 'brq_datarequest' => 'DR-UPDATE'], []],
+            'extend reservation' => [['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND'], []],
+            'add shipping info' => [['brq_actioncode' => 'AddShippingInfo', 'brq_datarequest' => 'DR-SHIPPING'], []],
+            'action field brq_action' => [
+                ['brq_action' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND'],
+                ['brq_actioncode'],
+            ],
         ];
+    }
+
+    /**
+     * A Reserve push for a payment that failed or was cancelled before it could be
+     * authorized leaves the payment as it is, but stores the data request key so the
+     * reservation can still be cancelled.
+     */
+    public function testReservePushForAPaymentThatCannotBeAuthorizedStoresTheKey(): void
+    {
+        $transactionService = $this->transactionService([]);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['dataRequestKey' => 'DR-RESERVE']);
+
+        $response = $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates());
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * A stored data request key is kept, and only the Reserve push stores one.
+     *
+     * @dataProvider keptKeyVariants
+     *
+     * @param array<mixed>          $customFields
+     * @param array<string, string> $overrides
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('keptKeyVariants')]
+    public function testReservationPushForAPaymentThatCannotBeAuthorizedKeepsTheKey(
+        array $customFields,
+        array $overrides
+    ): void {
+        $transactionService = $this->transactionService($customFields);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        $response = $this->handlePush(
+            $this->reservePushData($overrides),
+            $transactionService,
+            $this->untouchedStates()
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * @return array<string, array{0: array<mixed>, 1: array<string, string>}>
+     */
+    public static function keptKeyVariants(): array
+    {
+        return [
+            'key already stored' => [['dataRequestKey' => 'DR-1'], []],
+            'extend reservation' => [[], ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND']],
+        ];
+    }
+
+    /**
+     * Klarna KP also reserves, but its pushes are handled as before.
+     */
+    public function testKlarnaKpReservePushIsNotSkipped(): void
+    {
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->once())->method('saveTransactionData');
+
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('canTransitionStatus')->willReturn(false);
+
+        $response = $this->handlePush(
+            $this->reservePushData(['brq_primary_service' => 'KlarnaKp']),
+            $transactionService,
+            $stateTransitionService
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.paymentUpdated'],
+            $this->decode($response)
+        );
     }
 
     /**
@@ -261,15 +353,18 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     }
 
     /**
-     * Neither the order nor the payment may change state.
+     * Neither the order nor the payment may change state. The payment can no longer be
+     * authorized: it is authorized already, or it failed or was cancelled.
      *
      * @return StateTransitionService&MockObject
      */
-    private function untouchedStates()
+    private function untouchedStates(bool $authorized = false)
     {
         $stateTransitionService = $this->createMock(StateTransitionService::class);
         $stateTransitionService->method('isOrderState')->willReturn(true);
-        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturnCallback(
+            static fn (array $states): bool => $authorized && $states === ['authorize']
+        );
         $stateTransitionService->method('canTransitionStatus')->willReturn(false);
         $stateTransitionService->expects($this->never())->method('changeOrderStatus');
         $stateTransitionService->expects($this->never())->method('changeDeliveryStatus');
