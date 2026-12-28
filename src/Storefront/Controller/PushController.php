@@ -611,6 +611,24 @@ class PushController extends StorefrontController
 
                 $this->logger->info(__METHOD__ . '|45|', [$paymentState, $brqAmount, $totalPrice]);
 
+                // Record the capture before the payment state changes. The transition runs
+                // flows and other subscribers (e.g. an integration that writes the order
+                // delivery again), and a capture-on-shipment trigger fired from there must
+                // already see the capture, otherwise it sends a second Pay for the same
+                // reservation. Only these idempotent flags are saved early: the rest of
+                // $data (alreadyPaid) is saved after the transition, as before.
+                $captureData = array_intersect_key(
+                    $data,
+                    array_flip(['captured', CaptureService::CAPTURE_INITIATED])
+                );
+                if (isset($captureData['captured'])) {
+                    $this->transactionService->saveTransactionData(
+                        $orderTransactionId,
+                        $context,
+                        $captureData
+                    );
+                }
+
                 $this->setPaymentState(
                     $paymentState,
                     $orderTransactionId,

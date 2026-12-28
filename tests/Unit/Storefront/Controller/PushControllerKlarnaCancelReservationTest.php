@@ -121,7 +121,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     public function testPayPushStillRecordsTheCapture(): void
     {
         $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
-        $transactionService->expects($this->once())
+        $transactionService->expects($this->atLeastOnce())
             ->method('saveTransactionData')
             ->with(
                 self::TRANSACTION_ID,
