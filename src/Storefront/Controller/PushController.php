@@ -874,9 +874,10 @@ class PushController extends StorefrontController
      * first, or the processing of the first Reserve push stopped after the payment was
      * authorized), the key is stored there.
      *
-     * The payment method is stored as well only while the payment is authorized: that is
-     * what capture on shipment and the automatic release need for this reservation. A failed
-     * or cancelled payment does not get it, so capture on shipment never sends a Pay for it.
+     * The payment method is stored as well only while the payment is authorized: capture on
+     * shipment needs it for this reservation. A failed or cancelled payment does not get it,
+     * so capture on shipment never sends a Pay for it; the automatic release recognises a
+     * cancelled Klarna payment by its payment method instead.
      *
      * @param array<mixed> $pushData
      */

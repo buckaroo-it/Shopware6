@@ -312,6 +312,11 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('rejectedFollowUpVariants')]
     public function testRejectedReservationFollowUpPushChangesNothing(array $overrides): void
     {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with($this->stringContains('reported a failure'));
+
         $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
         $transactionService->expects($this->never())->method('saveTransactionData');
 
@@ -330,7 +335,8 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
         $response = $this->handlePush(
             $this->reservePushData($overrides),
             $transactionService,
-            $stateTransitionService
+            $stateTransitionService,
+            $logger
         );
 
         $this->assertSame(
@@ -353,6 +359,15 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
             ],
             'add shipping info 492' => [
                 ['brq_actioncode' => 'AddShippingInfo', 'brq_datarequest' => 'DR-SHIPPING', 'brq_statuscode' => '492'],
+            ],
+            'extend reservation 690' => [
+                ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND', 'brq_statuscode' => '690'],
+            ],
+            'update reservation 890' => [
+                ['brq_actioncode' => 'UpdateReservation', 'brq_datarequest' => 'DR-UPDATE', 'brq_statuscode' => '890'],
+            ],
+            'add shipping info 891' => [
+                ['brq_actioncode' => 'AddShippingInfo', 'brq_datarequest' => 'DR-SHIPPING', 'brq_statuscode' => '891'],
             ],
         ];
     }
