@@ -161,7 +161,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('reservePushVariants')]
     public function testReservationPushForAnAuthorizedPaymentChangesNothing(array $overrides, array $without): void
     {
-        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1', 'brqPaymentMethod' => 'klarna']);
         $transactionService->expects($this->never())->method('saveTransactionData');
 
         $response = $this->handlePush(
@@ -197,19 +197,15 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
 
     /**
      * A Reserve push for a payment that failed or was cancelled before it could be
-     * authorized leaves the payment as it is, but stores the data request key so the
-     * reservation can still be cancelled.
+     * authorized leaves the payment as it is and stores the data request key, but not the
+     * payment method, so capture on shipment does not send a Pay for it.
      */
     public function testReservePushForAPaymentThatCannotBeAuthorizedStoresTheKey(): void
     {
         $transactionService = $this->transactionService([]);
         $transactionService->expects($this->once())
             ->method('saveTransactionData')
-            ->with(
-                self::TRANSACTION_ID,
-                $this->isInstanceOf(Context::class),
-                ['dataRequestKey' => 'DR-RESERVE', 'brqPaymentMethod' => 'klarna']
-            );
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['dataRequestKey' => 'DR-RESERVE']);
 
         $response = $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates());
 
@@ -362,14 +358,59 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     }
 
     /**
+     * An authorized transaction that already has its key but not its payment method gets
+     * the payment method, and the key is kept.
+     */
+    public function testReservePushCompletesTheMissingPaymentMethodOfAnAuthorizedPayment(): void
+    {
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['brqPaymentMethod' => 'klarna']);
+
+        $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates(true));
+    }
+
+    /**
+     * A pending follow-up push is not a rejection: no failure is logged and the payment
+     * stays as it is.
+     */
+    public function testPendingReservationFollowUpPushIsNotLoggedAsAFailure(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1', 'brqPaymentMethod' => 'klarna']);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        $response = $this->handlePush(
+            $this->reservePushData(
+                ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND', 'brq_statuscode' => '791']
+            ),
+            $transactionService,
+            $this->untouchedStates(true),
+            $logger
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
      * A rejected Reserve is a failed payment and keeps the normal failure handling.
      */
     public function testRejectedReservePushIsNotSkipped(): void
     {
+        // The payment is authorized already (authorize no longer available), so only the
+        // Reserve exception keeps this push out of the reservation-push skip.
         $stateTransitionService = $this->createMock(StateTransitionService::class);
         $stateTransitionService->method('isOrderState')->willReturn(false);
         $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
-        $stateTransitionService->method('canTransitionStatus')->willReturn(true);
+        $stateTransitionService->method('canTransitionStatus')->willReturnCallback(
+            static fn (string $transition): bool => $transition !== 'authorize'
+        );
         $stateTransitionService->expects($this->once())
             ->method('transitionPaymentState')
             ->with('fail', self::TRANSACTION_ID, $this->isInstanceOf(Context::class));
@@ -557,7 +598,8 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     private function handlePush(
         array $postData,
         TransactionService $transactionService,
-        StateTransitionService $stateTransitionService
+        StateTransitionService $stateTransitionService,
+        ?LoggerInterface $logger = null
     ): JsonResponse {
         $signatureValidationService = $this->createMock(SignatureValidationService::class);
         $signatureValidationService->method('validateSignature')->willReturn(true);
@@ -577,7 +619,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
             $stateTransitionService,
             $this->createMock(InvoiceService::class),
             $checkoutHelper,
-            $this->createMock(LoggerInterface::class),
+            $logger ?? $this->createMock(LoggerInterface::class),
             $this->createMock(EventDispatcherInterface::class),
             $this->createMock(IdealQrOrderRepository::class),
             $this->createMock(OrderService::class),

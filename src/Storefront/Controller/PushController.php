@@ -115,6 +115,19 @@ class PushController extends StorefrontController
     ];
 
     /**
+     * Statuses with which Buckaroo rejects a reservation action. The pending statuses
+     * (790 to 793) are not a rejection.
+     */
+    private const RESERVATION_PUSH_FAILURE_STATUSES = [
+        ResponseStatus::BUCKAROO_STATUSCODE_FAILED,
+        ResponseStatus::BUCKAROO_STATUSCODE_VALIDATION_FAILURE,
+        ResponseStatus::BUCKAROO_STATUSCODE_TECHNICAL_ERROR,
+        ResponseStatus::BUCKAROO_STATUSCODE_REJECTED,
+        ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_USER,
+        ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_MERCHANT,
+    ];
+
+    /**
      * The only push parameters that are logged. The push body also carries the signature,
      * customer personal data (iDEAL Fast Checkout) and ADD_ parameters such as the context
      * token, none of which may end up in the logs.
@@ -820,9 +833,9 @@ class PushController extends StorefrontController
      * for a payment that can no longer be authorized (authorized, settled, failed or
      * cancelled) is not the capture and must not change the payment.
      *
-     * A rejected UpdateReservation, ExtendReservation or AddShippingInfo only concerns that
-     * follow-up action: the reservation itself is still valid, so the payment is left as it
-     * is as well. A rejected Reserve keeps the normal failure handling.
+     * A rejected or pending UpdateReservation, ExtendReservation or AddShippingInfo only
+     * concerns that follow-up action: the reservation itself is still valid, so the payment
+     * is left as it is as well. A Reserve that is not successful keeps the normal handling.
      *
      * @param array<mixed> $pushData
      */
@@ -857,10 +870,13 @@ class PushController extends StorefrontController
 
     /**
      * The payment is left as it is. When a Reserve push arrives and no data request key is
-     * stored yet (the payment failed or was cancelled first, or the processing of the first
-     * Reserve push stopped after the payment was authorized), the key is stored on the
-     * transaction the push names, together with the payment method, so the reservation can
-     * still be captured or cancelled, also by capture on shipment and the automatic release.
+     * stored yet on the transaction the push names (the payment failed or was cancelled
+     * first, or the processing of the first Reserve push stopped after the payment was
+     * authorized), the key is stored there.
+     *
+     * The payment method is stored as well only while the payment is authorized: that is
+     * what capture on shipment and the automatic release need for this reservation. A failed
+     * or cancelled payment does not get it, so capture on shipment never sends a Pay for it.
      *
      * @param array<mixed> $pushData
      */
@@ -876,28 +892,23 @@ class PushController extends StorefrontController
         ];
 
         if ($status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
-            $this->logger->warning(
-                __METHOD__ . '|Klarna reservation push reported a failure, payment left unchanged',
-                $logContext + ['statusCode' => $status]
-            );
+            if (in_array($status, self::RESERVATION_PUSH_FAILURE_STATUSES, true)) {
+                $this->logger->warning(
+                    __METHOD__ . '|Klarna reservation push reported a failure, payment left unchanged',
+                    $logContext + ['statusCode' => $status]
+                );
+            } else {
+                $this->logger->info(
+                    __METHOD__ . '|Klarna reservation push not final yet, payment left unchanged',
+                    $logContext + ['statusCode' => $status]
+                );
+            }
 
             return $this->response('buckaroo.messages.skippedPush');
         }
 
         if (strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0) {
-            $storedKey = $this->transactionService
-                ->getOrderTransactionById($context, $orderTransactionId)
-                ?->getCustomFields()['dataRequestKey'] ?? '';
-
-            if (!is_string($storedKey) || $storedKey === '') {
-                $dataRequestKey = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
-                    ?: $this->getDataRequestKey($pushData);
-                $this->transactionService->saveTransactionData(
-                    $orderTransactionId,
-                    $context,
-                    ['dataRequestKey' => $dataRequestKey, 'brqPaymentMethod' => 'klarna']
-                );
-            }
+            $this->storeReservationDetails($pushData, $orderTransactionId, $context);
         }
 
         if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
@@ -910,6 +921,36 @@ class PushController extends StorefrontController
         }
 
         return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function storeReservationDetails(array $pushData, string $orderTransactionId, Context $context): void
+    {
+        $customFields = $this->transactionService
+            ->getOrderTransactionById($context, $orderTransactionId)
+            ?->getCustomFields() ?? [];
+
+        $data = [];
+
+        $storedKey = $customFields['dataRequestKey'] ?? '';
+        if (!is_string($storedKey) || $storedKey === '') {
+            $data['dataRequestKey'] = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
+                ?: $this->getDataRequestKey($pushData);
+        }
+
+        $storedMethod = $customFields['brqPaymentMethod'] ?? '';
+        if (
+            (!is_string($storedMethod) || $storedMethod === '')
+            && $this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)
+        ) {
+            $data['brqPaymentMethod'] = 'klarna';
+        }
+
+        if ($data !== []) {
+            $this->transactionService->saveTransactionData($orderTransactionId, $context, $data);
+        }
     }
 
     /**
