@@ -106,6 +106,7 @@
             "shipping_house_number_required": "A valid shipping house number is required for this payment",
             "cancelOrderMessage": "You have canceled the payment request",
             "cannotCreatePayment": "Cannot create payment",
+            "applePayUnavailable": "Apple Pay is currently not available. Please choose another payment method.",
             "moreBanks": "More banks",
             "lessBanks": "Less banks",
             "cancel": "Cancel",

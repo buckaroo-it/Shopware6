@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Buckaroo\Shopware6\Tests\Unit\TestHelper;
 
+use Buckaroo\Shopware6\Service\OrderPlacedEventFactory;
 use Buckaroo\Shopware6\Service\OrderService;
 use Buckaroo\Shopware6\Service\PaymentServiceFactory;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -32,6 +33,7 @@ use Symfony\Component\Lock\SharedLockInterface;
 final class ExpressOrderServiceFactory
 {
     public const ORDER_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    public const SALES_CHANNEL_ID = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
     /** @var CartCalculator&MockObject */
     public CartCalculator $cartCalculator;
@@ -51,6 +53,9 @@ final class ExpressOrderServiceFactory
     /** @var EntityRepository&MockObject */
     public EntityRepository $orderRepository;
 
+    /** @var EventDispatcherInterface&MockObject */
+    public EventDispatcherInterface $eventDispatcher;
+
     public PaymentValidatorSpy $paymentProcessor;
 
     public OrderEntity $order;
@@ -64,6 +69,7 @@ final class ExpressOrderServiceFactory
         $this->lock->method('acquire')->willReturn(true);
         $this->lockFactory = $this->mock(LockFactory::class);
         $this->lockFactory->method('createLock')->willReturn($this->lock);
+        $this->eventDispatcher = $this->mock(EventDispatcherInterface::class);
         $this->paymentProcessor = new PaymentValidatorSpy();
 
         $this->order = new OrderEntity();
@@ -83,13 +89,14 @@ final class ExpressOrderServiceFactory
         return new OrderService(
             $this->orderPersister,
             $this->orderRepository,
-            $this->mock(EventDispatcherInterface::class),
+            $this->eventDispatcher,
             $paymentServiceFactory,
             $this->mock(EntityRepository::class),
             $this->mock(LoggerInterface::class),
             $this->cartCalculator,
             $this->cartPersister,
-            $this->lockFactory
+            $this->lockFactory,
+            new OrderPlacedEventFactory()
         );
     }
 
@@ -100,6 +107,7 @@ final class ExpressOrderServiceFactory
     {
         $context = $this->mock(SalesChannelContext::class);
         $context->method('getContext')->willReturn(Context::createDefaultContext());
+        $context->method('getSalesChannelId')->willReturn(self::SALES_CHANNEL_ID);
         $context->method('getToken')->willReturn('context-token');
 
         return $context;

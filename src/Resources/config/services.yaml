@@ -697,6 +697,7 @@ services:
                 '@?Shopware\Core\Checkout\Payment\PaymentProcessor',
                 '@?Shopware\Core\Checkout\Payment\PaymentService',
             ]
+    Buckaroo\Shopware6\Service\OrderPlacedEventFactory: ~
     Buckaroo\Shopware6\Service\OrderService:
         arguments:
             [
@@ -709,6 +710,7 @@ services:
                 '@Shopware\Core\Checkout\Cart\CartCalculator',
                 '@Shopware\Core\Checkout\Cart\CartPersister',
                 '@lock.factory',
+                '@Buckaroo\Shopware6\Service\OrderPlacedEventFactory',
             ]
     Buckaroo\Shopware6\Subscribers\CheckoutConfirmTemplateSubscriber:
         tags:

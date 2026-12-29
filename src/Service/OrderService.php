@@ -10,7 +10,6 @@ use Shopware\Core\Checkout\Cart\AbstractCartPersister;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartCalculator;
 use Shopware\Core\Checkout\Cart\CartException;
-use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent;
 use Shopware\Core\Checkout\Cart\Order\OrderPersisterInterface;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
@@ -62,7 +61,8 @@ class OrderService
         LoggerInterface $logger,
         private readonly CartCalculator $cartCalculator,
         private readonly AbstractCartPersister $cartPersister,
-        private readonly LockFactory $lockFactory
+        private readonly LockFactory $lockFactory,
+        private readonly OrderPlacedEventFactory $orderPlacedEventFactory
     ) {
         $this->orderPersister = $orderPersister;
         $this->orderRepository = $orderRepository;
@@ -76,7 +76,7 @@ class OrderService
     {
         $this->validateSaleChannelContext();
         $this->eventDispatcher->dispatch(
-            new CheckoutOrderPlacedEvent(
+            $this->orderPlacedEventFactory->create(
                 $this->salesChannelContext,
                 $orderEntity,
                 new MailRecipientStruct([

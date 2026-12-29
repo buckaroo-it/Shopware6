@@ -99,6 +99,7 @@
             "coc_required_in_address": "Für eine Bestellung als Geschäftskunde ist eine Handelsregisternummer (USt-IdNr.) in Ihrer Rechnungsadresse erforderlich. Bitte aktualisieren Sie Ihre Rechnungsadresse und versuchen Sie es erneut.",
             "cancelOrderMessage": "Sie haben die Zahlungsanfrage storniert",
             "cannotCreatePayment": "Zahlung kann nicht erstellt werden",
+            "applePayUnavailable": "Apple Pay ist derzeit nicht verfügbar. Bitte wählen Sie eine andere Zahlungsart.",
             "moreBanks": "Mehr Banken",
             "lessBanks": "Weniger Banken",
             "cancel": "Abbrechen",
