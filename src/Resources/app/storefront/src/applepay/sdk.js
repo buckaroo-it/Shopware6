@@ -222,8 +222,17 @@ var PayPayment = function (options) {
                 _this.session.completeMerchantValidation(merchantSession);
             })
             .catch(function (error) {
-                console.warn('Apple Pay merchant validation failed:', error);
+                console.warn(
+                    _this.options.merchantIdentifier
+                        ? 'Apple Pay merchant validation failed:'
+                        : 'Apple Pay merchant validation failed, no GUID is set in the Apple Pay settings:',
+                    error
+                );
                 _this.abortSession();
+                // The sheet closes without a reason, so let the page show one
+                if (_this.options.validationFailedCallback) {
+                    _this.options.validationFailedCallback();
+                }
             });
     };
 

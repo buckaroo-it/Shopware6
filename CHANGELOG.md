@@ -590,3 +590,11 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 ## Improved
 
 - BTI-2395 Updated the Buckaroo PHP SDK to 1.27.1 and improved push validation handling.
+
+# Unreleased
+
+## Fixed
+
+- BTI-2578 Orders placed with Apple Pay, Google Pay, PayPal Express and iDEAL | Wero Fast Checkout no longer fail with "Unknown buckaroo error occurred" on Shopware 6.5 and 6.6.
+- BTI-2578 The GUID entered before 3.3.0 is copied to the Apple Pay settings on update, unless a new one was entered.
+- BTI-2578 The storefront shows a message when Apple Pay is not available, instead of closing the payment sheet without a reason.

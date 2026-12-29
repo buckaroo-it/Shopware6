@@ -102,6 +102,7 @@
             "coc_required_in_address": "Een KvK-nummer (BTW-registratienummer) is vereist in uw factuuradres om als zakelijke klant te bestellen. Pas uw factuuradres aan en probeer het opnieuw.",
             "cancelOrderMessage": "U heeft het betalingsverzoek geannuleerd",
             "cannotCreatePayment": "Kan geen betaling aanmaken",
+            "applePayUnavailable": "Apple Pay is op dit moment niet beschikbaar. Kies een andere betaalmethode.",
             "moreBanks": "Toon meer banken",
             "lessBanks": "Toon minder banken",
             "cancel": "Annuleren",

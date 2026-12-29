@@ -99,6 +99,7 @@
             "coc_required_in_address": "Un numéro de CCI (numéro d'immatriculation TVA) est requis dans votre adresse de facturation pour commander en tant que client professionnel. Veuillez mettre à jour votre adresse de facturation et réessayer.",
             "cancelOrderMessage": "Vous avez annulé la demande de paiement",
             "cannotCreatePayment": "Impossible de créer le paiement",
+            "applePayUnavailable": "Apple Pay n'est pas disponible pour le moment. Veuillez choisir un autre mode de paiement.",
             "moreBanks": "Plus de banques",
             "lessBanks": "Moins de banques",
             "cancel": "Annuler",

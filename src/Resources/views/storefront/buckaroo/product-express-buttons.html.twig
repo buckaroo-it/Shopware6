@@ -2,7 +2,8 @@
     {% set buckaroo = page.extensions.buckaroo %}
     {% set expressI18n = {
         cancel_error_message: "buckaroo.checkout.cancelOrderMessage"|trans|sw_sanitize,
-        cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize
+        cannot_create_payment: "buckaroo.checkout.cannotCreatePayment"|trans|sw_sanitize,
+        apple_pay_unavailable: "buckaroo.checkout.applePayUnavailable"|trans|sw_sanitize
     } %}
 
     {% sw_include '@BuckarooPayments/storefront/buckaroo/express-checkout-buttons.html.twig' with {

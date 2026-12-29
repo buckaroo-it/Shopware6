@@ -182,6 +182,8 @@ export default class ApplePayPlugin extends Plugin {
                 this.isCheckout(['email', 'name', 'postalAddress'], ['name']),
                 this.isCheckout(['email', 'name', 'postalAddress'], [])
             );
+            options.validationFailedCallback =
+                this.showUnavailableMessage.bind(this);
 
             this.payment = new ApplePay.PayPayment(options);
             this.payment.beginPayment();
@@ -197,6 +199,23 @@ export default class ApplePayPlugin extends Plugin {
             if (this.options.page === 'checkout') {
                 this.setConfirmButtonDisabled(false);
             }
+        }
+    }
+
+    /**
+     * Apple Pay closed its sheet because the shop could not be validated. The customer
+     * may be at the bottom of the page, so bring the message into view.
+     */
+    showUnavailableMessage() {
+        const i18n = this.options.i18n || {};
+        this.displayErrorMessage(
+            i18n.apple_pay_unavailable ||
+                i18n.cannot_create_payment ||
+                'Apple Pay is currently not available.'
+        );
+        const alert = document.querySelector('.buckaroo-apple-error');
+        if (alert) {
+            alert.scrollIntoView({ block: 'center' });
         }
     }
 
