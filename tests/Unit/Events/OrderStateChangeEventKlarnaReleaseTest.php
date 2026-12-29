@@ -51,7 +51,7 @@ class OrderStateChangeEventKlarnaReleaseTest extends TestCase
             )
             ->willReturn(['status' => false, 'message' => 'not sent in test']);
 
-        $this->subject($customFields, $transactionState, $klarnaMorService)
+        $this->subject($customFields, $transactionState, $klarnaMorService, $customFields)
             ->cancelKlarnaMorReservation(self::ORDER_ID, Context::createDefaultContext());
     }
 
@@ -83,8 +83,28 @@ class OrderStateChangeEventKlarnaReleaseTest extends TestCase
         $klarnaMorService = $this->createMock(KlarnaMorService::class);
         $klarnaMorService->expects($this->never())->method('execute');
 
-        $this->subject($customFields, 'cancelled', $klarnaMorService)
+        $this->subject($customFields, 'cancelled', $klarnaMorService, $customFields)
             ->cancelKlarnaMorReservation(self::ORDER_ID, Context::createDefaultContext());
+    }
+
+    /**
+     * A later Klarna attempt without its own reservation (aborted before any Reserve push)
+     * does not release the reservation of an earlier transaction: that one may already be
+     * captured or released, which is recorded on the earlier transaction only.
+     */
+    public function testReservationOfAnEarlierTransactionIsNotReleased(): void
+    {
+        $klarnaMorService = $this->createMock(KlarnaMorService::class);
+        $klarnaMorService->expects($this->never())->method('execute');
+
+        // getCustomFields() takes the key over from the earlier transaction; the last
+        // transaction itself has no key.
+        $this->subject(
+            ['serviceName' => 'klarna', 'dataRequestKey' => 'DR-1'],
+            'cancelled',
+            $klarnaMorService,
+            []
+        )->cancelKlarnaMorReservation(self::ORDER_ID, Context::createDefaultContext());
     }
 
     /**
@@ -103,12 +123,14 @@ class OrderStateChangeEventKlarnaReleaseTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $customFields
+     * @param array<string, mixed> $customFields            as TransactionService::getCustomFields() returns them
+     * @param array<string, mixed> $lastTransactionFields  stored on the last transaction itself
      */
     private function subject(
         array $customFields,
         string $transactionState,
-        KlarnaMorService $klarnaMorService
+        KlarnaMorService $klarnaMorService,
+        array $lastTransactionFields
     ): OrderStateChangeEvent {
         $state = new StateMachineStateEntity();
         $state->setId('state-id');
@@ -117,6 +139,7 @@ class OrderStateChangeEventKlarnaReleaseTest extends TestCase
         $transaction = new OrderTransactionEntity();
         $transaction->setId('transaction-id');
         $transaction->setStateMachineState($state);
+        $transaction->setCustomFields($lastTransactionFields);
 
         $order = new OrderEntity();
         $order->setId(self::ORDER_ID);
