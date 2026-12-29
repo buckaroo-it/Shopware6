@@ -482,7 +482,12 @@ class PushController extends StorefrontController
         }
 
         if ($this->isReservationPushForUnauthorizablePayment($pushData, $status, $orderTransactionId, $context)) {
-            return $this->handleReservationPushForUnauthorizablePayment($pushData, $order, $orderTransactionId, $context);
+            return $this->handleReservationPushForUnauthorizablePayment(
+                $pushData,
+                $status,
+                $orderTransactionId,
+                $context
+            );
         }
 
         $totalPrice = $order->getPrice()->getTotalPrice();
@@ -815,6 +820,10 @@ class PushController extends StorefrontController
      * for a payment that can no longer be authorized (authorized, settled, failed or
      * cancelled) is not the capture and must not change the payment.
      *
+     * A rejected UpdateReservation, ExtendReservation or AddShippingInfo only concerns that
+     * follow-up action: the reservation itself is still valid, so the payment is left as it
+     * is as well. A rejected Reserve keeps the normal failure handling.
+     *
      * @param array<mixed> $pushData
      */
     private function isReservationPushForUnauthorizablePayment(
@@ -823,19 +832,24 @@ class PushController extends StorefrontController
         string $orderTransactionId,
         Context $context
     ): bool {
-        if (
-            $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
-            || !$this->isDataRequestPush($pushData)
-            || $this->isKlarnaKpPush($pushData)
-        ) {
+        if (!$this->isDataRequestPush($pushData) || $this->isKlarnaKpPush($pushData)) {
             return false;
         }
 
         $action = $this->getPushActionCode($pushData);
         foreach (self::KLARNA_RESERVATION_ACTIONS as $reservationAction) {
-            if (strcasecmp($action, $reservationAction) === 0) {
-                return !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
+            if (strcasecmp($action, $reservationAction) !== 0) {
+                continue;
             }
+
+            if (
+                $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+                && strcasecmp($action, self::KLARNA_RESERVE_ACTION) === 0
+            ) {
+                return false;
+            }
+
+            return !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
         }
 
         return false;
@@ -844,35 +858,47 @@ class PushController extends StorefrontController
     /**
      * The payment is left as it is. When a Reserve push arrives and no data request key is
      * stored yet (the payment failed or was cancelled first, or the processing of the first
-     * Reserve push stopped after the payment was authorized), the key is stored, so the
-     * reservation can still be captured or cancelled.
+     * Reserve push stopped after the payment was authorized), the key is stored on the
+     * transaction the push names, together with the payment method, so the reservation can
+     * still be captured or cancelled, also by capture on shipment and the automatic release.
      *
      * @param array<mixed> $pushData
      */
     private function handleReservationPushForUnauthorizablePayment(
         array $pushData,
-        OrderEntity $order,
+        string $status,
         string $orderTransactionId,
         Context $context
     ): JsonResponse {
-        $storedKey = $this->transactionService->getCustomFields($order, $context)['dataRequestKey'] ?? '';
-        if (
-            strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0
-            && (!is_string($storedKey) || $storedKey === '')
-        ) {
-            $dataRequestKey = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
-                ?: $this->getDataRequestKey($pushData);
-            $this->transactionService->saveTransactionData(
-                $orderTransactionId,
-                $context,
-                ['dataRequestKey' => $dataRequestKey]
-            );
-        }
-
         $logContext = [
             'orderTransactionId' => $orderTransactionId,
             'action' => $this->getPushActionCode($pushData),
         ];
+
+        if ($status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
+            $this->logger->warning(
+                __METHOD__ . '|Klarna reservation push reported a failure, payment left unchanged',
+                $logContext + ['statusCode' => $status]
+            );
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
+        if (strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0) {
+            $storedKey = $this->transactionService
+                ->getOrderTransactionById($context, $orderTransactionId)
+                ?->getCustomFields()['dataRequestKey'] ?? '';
+
+            if (!is_string($storedKey) || $storedKey === '') {
+                $dataRequestKey = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
+                    ?: $this->getDataRequestKey($pushData);
+                $this->transactionService->saveTransactionData(
+                    $orderTransactionId,
+                    $context,
+                    ['dataRequestKey' => $dataRequestKey, 'brqPaymentMethod' => 'klarna']
+                );
+            }
+        }
 
         if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
             $this->logger->info(__METHOD__ . '|Reservation push for an authorized payment skipped', $logContext);

@@ -126,7 +126,20 @@ class PushControllerCaptureFromPlazaTest extends TestCase
             ['captured' => 1, CaptureService::CAPTURE_INITIATED => 0],
             $calls[0][1]
         );
-        $this->assertContains(['transition', []], $calls);
+        $transition = array_search(['transition', []], $calls, true);
+        $this->assertIsInt($transition);
+
+        // The rest of the payment data, alreadyPaid included, is saved only after the
+        // transition, so a push retried after a failed transition does not count twice.
+        foreach ($calls as $index => [$kind, $data]) {
+            if ($kind === 'save' && array_key_exists('alreadyPaid', $data)) {
+                $this->assertGreaterThan($transition, $index);
+            }
+        }
+        $this->assertNotEmpty(array_filter(
+            array_slice($calls, $transition + 1),
+            static fn (array $call): bool => $call[0] === 'save' && array_key_exists('alreadyPaid', $call[1])
+        ));
     }
 
     public function testPaymentThatWasNotAuthorizedIsNotRecordedAsCaptured(): void
