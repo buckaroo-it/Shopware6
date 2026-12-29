@@ -191,11 +191,7 @@ export default class ApplePayPlugin extends Plugin {
             // Apple Pay cannot open here. Keep window.isApplePay true so no order is
             // placed without authorisation; surface a message and re-enable the button.
             console.warn('Apple Pay could not open the payment sheet:', e);
-            this.displayErrorMessage(
-                (this.options.i18n &&
-                    this.options.i18n.cannot_create_payment) ||
-                    'Apple Pay is not available in this browser.'
-            );
+            this.showUnavailableMessage();
             if (this.options.page === 'checkout') {
                 this.setConfirmButtonDisabled(false);
             }
@@ -203,8 +199,8 @@ export default class ApplePayPlugin extends Plugin {
     }
 
     /**
-     * Apple Pay closed its sheet because the shop could not be validated. The customer
-     * may be at the bottom of the page, so bring the message into view.
+     * Apple Pay could not open its sheet, or closed it because the shop could not be
+     * validated. The customer may be at the bottom of the page, so bring the message into view.
      */
     showUnavailableMessage() {
         const i18n = this.options.i18n || {};

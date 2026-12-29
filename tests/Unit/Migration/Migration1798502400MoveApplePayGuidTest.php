@@ -74,10 +74,16 @@ class Migration1798502400MoveApplePayGuidTest extends TestCase
                 return 1;
             }
         );
-        // Only the empty new value is replaced, the former setting stays
+        // Only an empty new value of a scope that gets the former GUID is replaced
+        $deleted = [];
         $connection->method('executeStatement')->willReturnCallback(
-            function (string $sql, array $params): int {
+            function (string $sql, array $params) use (&$deleted, &$written): int {
+                $this->assertStringStartsWith('DELETE FROM `system_config`', $sql);
+                $this->assertStringContainsString('`sales_channel_id` <=> :salesChannelId', $sql);
                 $this->assertSame('BuckarooPayments.config.applepayGuid', $params['key']);
+                $scope = $params['salesChannelId'] === null ? '' : bin2hex($params['salesChannelId']);
+                $this->assertArrayNotHasKey($scope, $written, 'The empty value is removed before the GUID is written');
+                $deleted[] = $scope;
 
                 return 1;
             }
@@ -86,6 +92,7 @@ class Migration1798502400MoveApplePayGuidTest extends TestCase
         (new Migration1798502400MoveApplePayGuid())->update($connection);
 
         $this->assertSame($expected, $written);
+        $this->assertSame(array_keys($expected), $deleted);
     }
 
     /**
