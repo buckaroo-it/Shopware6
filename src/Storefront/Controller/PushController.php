@@ -101,6 +101,32 @@ class PushController extends StorefrontController
         'notset',
     ];
 
+    private const KLARNA_RESERVE_ACTION = 'Reserve';
+
+    /**
+     * Klarna (MoR) data request actions that confirm or change a reservation without
+     * capturing it. CancelReservation is handled on its own.
+     */
+    private const KLARNA_RESERVATION_ACTIONS = [
+        self::KLARNA_RESERVE_ACTION,
+        KlarnaMorService::ACTION_UPDATE_RESERVATION,
+        KlarnaMorService::ACTION_EXTEND_RESERVATION,
+        KlarnaMorService::ACTION_ADD_SHIPPING_INFO,
+    ];
+
+    /**
+     * Statuses with which Buckaroo rejects a reservation action. The pending statuses
+     * (790 to 793) are not a rejection.
+     */
+    private const RESERVATION_PUSH_FAILURE_STATUSES = [
+        ResponseStatus::BUCKAROO_STATUSCODE_FAILED,
+        ResponseStatus::BUCKAROO_STATUSCODE_VALIDATION_FAILURE,
+        ResponseStatus::BUCKAROO_STATUSCODE_TECHNICAL_ERROR,
+        ResponseStatus::BUCKAROO_STATUSCODE_REJECTED,
+        ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_USER,
+        ResponseStatus::BUCKAROO_STATUSCODE_CANCELLED_BY_MERCHANT,
+    ];
+
     /**
      * The only push parameters that are logged. The push body also carries the signature,
      * customer personal data (iDEAL Fast Checkout) and ADD_ parameters such as the context
@@ -468,6 +494,15 @@ class PushController extends StorefrontController
             return $this->handleKlarnaReservationCancelPush($status, $orderTransactionId, $context);
         }
 
+        if ($this->isReservationPushForUnauthorizablePayment($pushData, $status, $orderTransactionId, $context)) {
+            return $this->handleReservationPushForUnauthorizablePayment(
+                $pushData,
+                $status,
+                $orderTransactionId,
+                $context
+            );
+        }
+
         $totalPrice = $order->getPrice()->getTotalPrice();
 
         // Check if the push is a refund request or cancel authorize
@@ -593,6 +628,24 @@ class PushController extends StorefrontController
                 }
 
                 $this->logger->info(__METHOD__ . '|45|', [$paymentState, $brqAmount, $totalPrice]);
+
+                // Record the capture before the payment state changes. The transition runs
+                // flows and other subscribers (e.g. an integration that writes the order
+                // delivery again), and a capture-on-shipment trigger fired from there must
+                // already see the capture, otherwise it sends a second Pay for the same
+                // reservation. Only these idempotent flags are saved early: the rest of
+                // $data (alreadyPaid) is saved after the transition, as before.
+                $captureData = array_intersect_key(
+                    $data,
+                    array_flip(['captured', CaptureService::CAPTURE_INITIATED])
+                );
+                if (isset($captureData['captured'])) {
+                    $this->transactionService->saveTransactionData(
+                        $orderTransactionId,
+                        $context,
+                        $captureData
+                    );
+                }
 
                 $this->setPaymentState(
                     $paymentState,
@@ -772,6 +825,150 @@ class PushController extends StorefrontController
         );
 
         return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * Klarna (MoR) confirms, updates and extends a reservation, and adds shipping info to it,
+     * with data request pushes. Only the Pay on the reservation captures it, so such a push
+     * for a payment that can no longer be authorized (authorized, settled, failed or
+     * cancelled) is not the capture and must not change the payment.
+     *
+     * A rejected or pending UpdateReservation, ExtendReservation or AddShippingInfo only
+     * concerns that follow-up action: the reservation itself is still valid, so the payment
+     * is left as it is as well. A Reserve that is not successful keeps the normal handling.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isReservationPushForUnauthorizablePayment(
+        array $pushData,
+        string $status,
+        string $orderTransactionId,
+        Context $context
+    ): bool {
+        if (!$this->isDataRequestPush($pushData) || $this->isKlarnaKpPush($pushData)) {
+            return false;
+        }
+
+        $action = $this->getPushActionCode($pushData);
+        foreach (self::KLARNA_RESERVATION_ACTIONS as $reservationAction) {
+            if (strcasecmp($action, $reservationAction) !== 0) {
+                continue;
+            }
+
+            if (
+                $status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS
+                && strcasecmp($action, self::KLARNA_RESERVE_ACTION) === 0
+            ) {
+                return false;
+            }
+
+            return !$this->stateTransitionService->canTransitionStatus('authorize', $orderTransactionId, $context);
+        }
+
+        return false;
+    }
+
+    /**
+     * The payment is left as it is. When a Reserve push arrives and no data request key is
+     * stored yet on the transaction the push names (the payment failed or was cancelled
+     * first, or the processing of the first Reserve push stopped after the payment was
+     * authorized), the key is stored there.
+     *
+     * The payment method is stored as well only while the payment is authorized: capture on
+     * shipment needs it for this reservation. A failed or cancelled payment does not get it,
+     * so capture on shipment never sends a Pay for it; the automatic release recognises a
+     * cancelled Klarna payment by its payment method instead.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function handleReservationPushForUnauthorizablePayment(
+        array $pushData,
+        string $status,
+        string $orderTransactionId,
+        Context $context
+    ): JsonResponse {
+        $logContext = [
+            'orderTransactionId' => $orderTransactionId,
+            'action' => $this->getPushActionCode($pushData),
+        ];
+
+        if ($status !== ResponseStatus::BUCKAROO_STATUSCODE_SUCCESS) {
+            if (in_array($status, self::RESERVATION_PUSH_FAILURE_STATUSES, true)) {
+                $this->logger->warning(
+                    __METHOD__ . '|Klarna reservation push reported a failure, payment left unchanged',
+                    $logContext + ['statusCode' => $status]
+                );
+            } else {
+                $this->logger->info(
+                    __METHOD__ . '|Klarna reservation push not final yet, payment left unchanged',
+                    $logContext + ['statusCode' => $status]
+                );
+            }
+
+            return $this->response('buckaroo.messages.skippedPush');
+        }
+
+        if (strcasecmp($this->getPushActionCode($pushData), self::KLARNA_RESERVE_ACTION) === 0) {
+            $this->storeReservationDetails($pushData, $orderTransactionId, $context);
+        }
+
+        if ($this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)) {
+            $this->logger->info(__METHOD__ . '|Reservation push for an authorized payment skipped', $logContext);
+        } else {
+            $this->logger->warning(
+                __METHOD__ . '|Reservation push for a payment that cannot be authorized skipped',
+                $logContext
+            );
+        }
+
+        return $this->response('buckaroo.messages.skippedPush');
+    }
+
+    /**
+     * @param array<mixed> $pushData
+     */
+    private function storeReservationDetails(array $pushData, string $orderTransactionId, Context $context): void
+    {
+        $customFields = $this->transactionService
+            ->getOrderTransactionById($context, $orderTransactionId)
+            ?->getCustomFields() ?? [];
+
+        $data = [];
+
+        $storedKey = $customFields['dataRequestKey'] ?? '';
+        if (!is_string($storedKey) || $storedKey === '') {
+            $data['dataRequestKey'] = trim($this->getPushValue($pushData, 'brq_SERVICE_klarna_DataRequestKey'))
+                ?: $this->getDataRequestKey($pushData);
+        }
+
+        $storedMethod = $customFields['brqPaymentMethod'] ?? '';
+        if (
+            (!is_string($storedMethod) || $storedMethod === '')
+            && $this->stateTransitionService->isTransitionPaymentState(['authorize'], $orderTransactionId, $context)
+        ) {
+            $data['brqPaymentMethod'] = 'klarna';
+        }
+
+        if ($data !== []) {
+            $this->transactionService->saveTransactionData($orderTransactionId, $context, $data);
+        }
+    }
+
+    /**
+     * Klarna KP pushes name their method klarnakp: in brq_primary_service on the reserve push,
+     * in brq_transaction_method on the financial pushes.
+     *
+     * @param array<mixed> $pushData
+     */
+    private function isKlarnaKpPush(array $pushData): bool
+    {
+        foreach (['brq_primary_service', 'brq_transaction_method'] as $field) {
+            if (strtolower(trim($this->getPushValue($pushData, $field))) === 'klarnakp') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

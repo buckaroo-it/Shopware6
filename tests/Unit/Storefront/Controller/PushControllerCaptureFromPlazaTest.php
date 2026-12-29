@@ -55,7 +55,7 @@ class PushControllerCaptureFromPlazaTest extends TestCase
     public function testCaptureOfAnAuthorizedPaymentIsRecordedAsCaptured(string $transactionMethod): void
     {
         $transactionService = $this->transactionService();
-        $transactionService->expects($this->once())
+        $transactionService->expects($this->atLeastOnce())
             ->method('saveTransactionData')
             ->with(
                 self::TRANSACTION_ID,
@@ -86,6 +86,60 @@ class PushControllerCaptureFromPlazaTest extends TestCase
             'Klarna (MoR)' => ['klarna'],
             'Wero' => ['wero'],
         ];
+    }
+
+    /**
+     * The payment state transition runs flows and other subscribers, which can write the
+     * order delivery again and so start capture on shipment. The capture must already be
+     * recorded by then, otherwise a second capture is sent for the same payment.
+     *
+     * @dataProvider paymentMethods
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('paymentMethods')]
+    public function testCaptureIsRecordedBeforeThePaymentStateChanges(string $transactionMethod): void
+    {
+        $calls = [];
+
+        $transactionService = $this->transactionService();
+        $transactionService->method('saveTransactionData')->willReturnCallback(
+            static function (string $id, Context $context, array $data) use (&$calls): void {
+                $calls[] = ['save', $data];
+            }
+        );
+
+        $stateTransitionService = $this->paymentState(true);
+        $stateTransitionService->method('transitionPaymentState')->willReturnCallback(
+            static function () use (&$calls): void {
+                $calls[] = ['transition', []];
+            }
+        );
+
+        $this->handlePush(
+            $this->pushData(['brq_transaction_method' => $transactionMethod]),
+            $transactionService,
+            $stateTransitionService
+        );
+
+        $this->assertNotEmpty($calls);
+        $this->assertSame('save', $calls[0][0]);
+        $this->assertSame(
+            ['captured' => 1, CaptureService::CAPTURE_INITIATED => 0],
+            $calls[0][1]
+        );
+        $transition = array_search(['transition', []], $calls, true);
+        $this->assertIsInt($transition);
+
+        // The rest of the payment data, alreadyPaid included, is saved only after the
+        // transition, so a push retried after a failed transition does not count twice.
+        foreach ($calls as $index => [$kind, $data]) {
+            if ($kind === 'save' && array_key_exists('alreadyPaid', $data)) {
+                $this->assertGreaterThan($transition, $index);
+            }
+        }
+        $this->assertNotEmpty(array_filter(
+            array_slice($calls, $transition + 1),
+            static fn (array $call): bool => $call[0] === 'save' && array_key_exists('alreadyPaid', $call[1])
+        ));
     }
 
     public function testPaymentThatWasNotAuthorizedIsNotRecordedAsCaptured(): void

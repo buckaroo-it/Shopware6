@@ -590,3 +590,18 @@ Compatible from Shopware 6.5.0 up to 6.5.6.1
 ## Improved
 
 - BTI-2395 Updated the Buckaroo PHP SDK to 1.27.1 and improved push validation handling.
+
+# 3.9.2
+
+## Fixed
+
+- BTI-2578 Orders placed with Apple Pay, Google Pay, PayPal Express and iDEAL | Wero Fast Checkout no longer fail with "Unknown buckaroo error occurred" on Shopware 6.5 and 6.6.
+- BTI-2578 The Apple Pay GUID entered before 3.3.0 is copied to the Apple Pay settings on update, unless a new one was entered. Apple Pay express buttons that were hidden because the GUID was missing are shown again.
+- BTI-2331 Klarna payments are no longer captured twice when the order is shipped while the payment is being processed.
+- BTI-2331 A Klarna reservation that is confirmed after the payment was cancelled can now be released automatically.
+- BTI-2440 Klarna reservation updates no longer change the status of a payment that is already authorized, paid or cancelled.
+
+## Improved
+
+- BTI-2578 The storefront shows a message when Apple Pay is not available, instead of closing the payment sheet without a reason.
+- Updated the Buckaroo PHP SDK to 1.27.4.
