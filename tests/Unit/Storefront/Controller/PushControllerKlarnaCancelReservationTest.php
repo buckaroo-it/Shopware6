@@ -161,7 +161,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('reservePushVariants')]
     public function testReservationPushForAnAuthorizedPaymentChangesNothing(array $overrides, array $without): void
     {
-        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1', 'brqPaymentMethod' => 'klarna']);
         $transactionService->expects($this->never())->method('saveTransactionData');
 
         $response = $this->handlePush(
@@ -197,8 +197,8 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
 
     /**
      * A Reserve push for a payment that failed or was cancelled before it could be
-     * authorized leaves the payment as it is, but stores the data request key so the
-     * reservation can still be cancelled.
+     * authorized leaves the payment as it is and stores the data request key, but not the
+     * payment method, so capture on shipment does not send a Pay for it.
      */
     public function testReservePushForAPaymentThatCannotBeAuthorizedStoresTheKey(): void
     {
@@ -225,7 +225,11 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
         $transactionService = $this->transactionService([]);
         $transactionService->expects($this->once())
             ->method('saveTransactionData')
-            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['dataRequestKey' => 'DR-RESERVE']);
+            ->with(
+                self::TRANSACTION_ID,
+                $this->isInstanceOf(Context::class),
+                ['dataRequestKey' => 'DR-RESERVE', 'brqPaymentMethod' => 'klarna']
+            );
 
         $response = $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates(true));
 
@@ -272,6 +276,170 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
             'key already stored' => [['dataRequestKey' => 'DR-1'], []],
             'extend reservation' => [[], ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND']],
         ];
+    }
+
+    /**
+     * The key is read from the transaction the push names. A key held by another
+     * transaction of the order (an earlier attempt) does not stop it from being stored.
+     */
+    public function testReservePushStoresTheKeyWhenOnlyAnotherTransactionHoldsOne(): void
+    {
+        $transactionService = $this->transactionService([], ['dataRequestKey' => 'DR-OLD']);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(
+                self::TRANSACTION_ID,
+                $this->isInstanceOf(Context::class),
+                ['dataRequestKey' => 'DR-RESERVE', 'brqPaymentMethod' => 'klarna']
+            );
+
+        $response = $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates(true));
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * A rejected follow-up action on an authorized reservation only concerns that action:
+     * the payment stays authorized and the order is not cancelled.
+     *
+     * @dataProvider rejectedFollowUpVariants
+     *
+     * @param array<string, string> $overrides
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('rejectedFollowUpVariants')]
+    public function testRejectedReservationFollowUpPushChangesNothing(array $overrides): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with($this->stringContains('reported a failure'));
+
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        // An authorized payment can still move to failed, as in Shopware's state machine.
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturnCallback(
+            static fn (array $states): bool => $states === ['authorize']
+        );
+        $stateTransitionService->method('canTransitionStatus')->willReturnCallback(
+            static fn (string $transition): bool => $transition !== 'authorize'
+        );
+        $stateTransitionService->expects($this->never())->method('transitionPaymentState');
+        $stateTransitionService->expects($this->never())->method('changeOrderStatus');
+
+        $response = $this->handlePush(
+            $this->reservePushData($overrides),
+            $transactionService,
+            $stateTransitionService,
+            $logger
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * @return array<string, array{0: array<string, string>}>
+     */
+    public static function rejectedFollowUpVariants(): array
+    {
+        return [
+            'update reservation 490' => [
+                ['brq_actioncode' => 'UpdateReservation', 'brq_datarequest' => 'DR-UPDATE', 'brq_statuscode' => '490'],
+            ],
+            'extend reservation 491' => [
+                ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND', 'brq_statuscode' => '491'],
+            ],
+            'add shipping info 492' => [
+                ['brq_actioncode' => 'AddShippingInfo', 'brq_datarequest' => 'DR-SHIPPING', 'brq_statuscode' => '492'],
+            ],
+            'extend reservation 690' => [
+                ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND', 'brq_statuscode' => '690'],
+            ],
+            'update reservation 890' => [
+                ['brq_actioncode' => 'UpdateReservation', 'brq_datarequest' => 'DR-UPDATE', 'brq_statuscode' => '890'],
+            ],
+            'add shipping info 891' => [
+                ['brq_actioncode' => 'AddShippingInfo', 'brq_datarequest' => 'DR-SHIPPING', 'brq_statuscode' => '891'],
+            ],
+        ];
+    }
+
+    /**
+     * An authorized transaction that already has its key but not its payment method gets
+     * the payment method, and the key is kept.
+     */
+    public function testReservePushCompletesTheMissingPaymentMethodOfAnAuthorizedPayment(): void
+    {
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1']);
+        $transactionService->expects($this->once())
+            ->method('saveTransactionData')
+            ->with(self::TRANSACTION_ID, $this->isInstanceOf(Context::class), ['brqPaymentMethod' => 'klarna']);
+
+        $this->handlePush($this->reservePushData(), $transactionService, $this->untouchedStates(true));
+    }
+
+    /**
+     * A pending follow-up push is not a rejection: no failure is logged and the payment
+     * stays as it is.
+     */
+    public function testPendingReservationFollowUpPushIsNotLoggedAsAFailure(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        $transactionService = $this->transactionService(['dataRequestKey' => 'DR-1', 'brqPaymentMethod' => 'klarna']);
+        $transactionService->expects($this->never())->method('saveTransactionData');
+
+        $response = $this->handlePush(
+            $this->reservePushData(
+                ['brq_actioncode' => 'ExtendReservation', 'brq_datarequest' => 'DR-EXTEND', 'brq_statuscode' => '791']
+            ),
+            $transactionService,
+            $this->untouchedStates(true),
+            $logger
+        );
+
+        $this->assertSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
+    }
+
+    /**
+     * A rejected Reserve is a failed payment and keeps the normal failure handling.
+     */
+    public function testRejectedReservePushIsNotSkipped(): void
+    {
+        // The payment is authorized already (authorize no longer available), so only the
+        // Reserve exception keeps this push out of the reservation-push skip.
+        $stateTransitionService = $this->createMock(StateTransitionService::class);
+        $stateTransitionService->method('isOrderState')->willReturn(false);
+        $stateTransitionService->method('isTransitionPaymentState')->willReturn(false);
+        $stateTransitionService->method('canTransitionStatus')->willReturnCallback(
+            static fn (string $transition): bool => $transition !== 'authorize'
+        );
+        $stateTransitionService->expects($this->once())
+            ->method('transitionPaymentState')
+            ->with('fail', self::TRANSACTION_ID, $this->isInstanceOf(Context::class));
+
+        $response = $this->handlePush(
+            $this->reservePushData(['brq_statuscode' => '490']),
+            $this->transactionService([]),
+            $stateTransitionService
+        );
+
+        $this->assertNotSame(
+            ['status' => true, 'message' => 'buckaroo.messages.skippedPush'],
+            $this->decode($response)
+        );
     }
 
     /**
@@ -363,11 +531,16 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
      *
      * @return TransactionService&MockObject
      */
-    private function transactionService(array $customFields)
+    private function transactionService(array $customFields, ?array $orderCustomFields = null)
     {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(self::TRANSACTION_ID);
+        $orderTransaction->setCustomFields($customFields);
+
         $transactionService = $this->createMock(TransactionService::class);
         $transactionService->method('getLastTransactionId')->willReturn(self::TRANSACTION_ID);
-        $transactionService->method('getCustomFields')->willReturn($customFields);
+        $transactionService->method('getCustomFields')->willReturn($orderCustomFields ?? $customFields);
+        $transactionService->method('getOrderTransactionById')->willReturn($orderTransaction);
 
         return $transactionService;
     }
@@ -440,7 +613,8 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
     private function handlePush(
         array $postData,
         TransactionService $transactionService,
-        StateTransitionService $stateTransitionService
+        StateTransitionService $stateTransitionService,
+        ?LoggerInterface $logger = null
     ): JsonResponse {
         $signatureValidationService = $this->createMock(SignatureValidationService::class);
         $signatureValidationService->method('validateSignature')->willReturn(true);
@@ -460,7 +634,7 @@ class PushControllerKlarnaCancelReservationTest extends TestCase
             $stateTransitionService,
             $this->createMock(InvoiceService::class),
             $checkoutHelper,
-            $this->createMock(LoggerInterface::class),
+            $logger ?? $this->createMock(LoggerInterface::class),
             $this->createMock(EventDispatcherInterface::class),
             $this->createMock(IdealQrOrderRepository::class),
             $this->createMock(OrderService::class),

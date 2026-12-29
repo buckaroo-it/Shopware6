@@ -318,11 +318,7 @@ class OrderStateChangeEvent implements EventSubscriberInterface
      */
     private function canCancelKlarnaMorReservation(OrderEntity $order, array $customFields): bool
     {
-        if (
-            !isset($customFields['brqPaymentMethod'])
-            || !is_string($customFields['brqPaymentMethod'])
-            || strtolower($customFields['brqPaymentMethod']) !== 'klarna'
-        ) {
+        if (!$this->isKlarnaMorPayment($order, $customFields)) {
             return false;
         }
 
@@ -387,6 +383,32 @@ class OrderStateChangeEvent implements EventSubscriberInterface
         }
 
         return true;
+    }
+
+    /**
+     * Klarna MoR by the stored push method, or, when no push stored it (a Reserve push that
+     * arrived after the payment was cancelled stores only the reservation key), by the
+     * payment method of the transaction itself. That fallback only applies when the last
+     * transaction holds the reservation key itself: a key taken over from an earlier
+     * transaction (see TransactionService::getCustomFields()) belongs to a reservation whose
+     * captured and cancelled flags are not on this transaction.
+     *
+     * @param array<mixed> $customFields
+     */
+    private function isKlarnaMorPayment(OrderEntity $order, array $customFields): bool
+    {
+        $method = $customFields['brqPaymentMethod'] ?? null;
+        if (is_string($method) && $method !== '') {
+            return strtolower($method) === 'klarna';
+        }
+
+        if (($customFields['serviceName'] ?? null) !== 'klarna') {
+            return false;
+        }
+
+        $ownKey = $order->getTransactions()?->last()?->getCustomFields()['dataRequestKey'] ?? null;
+
+        return is_string($ownKey) && $ownKey !== '';
     }
 
     private function getLastTransactionState(OrderEntity $order): ?string
